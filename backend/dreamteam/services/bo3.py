@@ -1,0 +1,142 @@
+from contextlib import contextmanager
+from random import Random
+
+from ..domain.bo3 import (
+    MAP_POOL, OTHER_SIDE, RULES_VERSION, available_maps, current_map,
+    selected_maps, series_score, veto_turn,
+)
+from ..domain.errors import GameError
+from ..domain.rules import DEFAULT_PRESET
+from ..domain.simulation import simulate_map
+
+
+class Bo3Service:
+    def __init__(self, unit):
+        self.unit = unit
+        self.repo = unit.bo3
+        self.players = unit.players
+
+    def start(self, series_id, host_id, members):
+        snapshot = {}
+        for member in members:
+            player_id = member["telegram_id"]
+            seat = self.seat(host_id, player_id)
+            tactics = {map_name: {"T": DEFAULT_PRESET, "CT": DEFAULT_PRESET} for map_name in MAP_POOL}
+            for selection in self.players.list_tactics(player_id):
+                if selection["map"] in tactics:
+                    tactics[selection["map"]][selection["side"]] = selection["preset"]
+            snapshot[seat] = {"team": self.players.team(player_id), "tactics": tactics}
+        self.repo.save_snapshot(series_id, RULES_VERSION, snapshot)
+
+    @staticmethod
+    def seat(host_id, user_id):
+        return "host" if host_id == user_id else "guest"
+
+    @contextmanager
+    def locked(self, series_id, user_id):
+        with self.unit.transaction():
+            location = self.repo.lobby_for_player(series_id, user_id)
+            if location is None:
+                raise GameError("not_found", "Серия BO3 не найдена")
+            lobby = self.players.lock_lobby(location["lobby_id"])
+            series = self.repo.find(series_id)
+            yield lobby, series, self.seat(lobby["host_id"], user_id)
+
+    def view(self, series, seat, history, maps):
+        phase = series["phase"]
+        active = current_map(maps) if phase == "preparing" else None
+        preparation = None
+        if active:
+            side = active["hostSide"] if seat == "host" else OTHER_SIDE[active["hostSide"]]
+            preparation = {
+                "number": active["number"],
+                "map": active["map"],
+                "side": side,
+                "preset": series["snapshot"][seat]["tactics"][active["map"]][side],
+                "readiness": [
+                    {"seat": "host", "ready": active["hostReady"]},
+                    {"seat": "guest", "ready": active["guestReady"]},
+                ],
+            }
+        return {
+            "id": series["id"],
+            "format": "bo3",
+            "phase": phase,
+            "rulesVersion": series["rules_version"],
+            "seat": seat,
+            "veto": {
+                "mapPool": list(MAP_POOL),
+                "history": history,
+                "turn": veto_turn(history) if phase == "awaiting_veto" else None,
+            },
+            "maps": maps,
+            "preparation": preparation,
+            "score": series_score(maps),
+            "result": series["result"],
+        }
+
+    def state(self, series_id, seat):
+        return self.view(self.repo.find(series_id), seat, self.repo.history(series_id), self.repo.maps(series_id))
+
+    def read(self, series_id, user_id):
+        with self.locked(series_id, user_id) as (_, series, seat):
+            return self.view(series, seat, self.repo.history(series_id), self.repo.maps(series_id))
+
+    def veto(self, series_id, user_id, number, map_name):
+        with self.locked(series_id, user_id) as (_, series, seat):
+            history = self.repo.history(series_id)
+            if number <= len(history):
+                recorded = history[number - 1]
+                if recorded["seat"] == seat and recorded["map"] == map_name:
+                    return self.state(series_id, seat)
+                raise GameError("conflict", "Этот ход уже записан")
+            turn = veto_turn(history)
+            if series["phase"] != "awaiting_veto" or turn is None:
+                raise GameError("conflict", "Вето уже завершено или отменено")
+            if turn["seat"] != seat:
+                raise GameError("forbidden", "Сейчас ход другого игрока")
+            if number != turn["number"]:
+                raise GameError("conflict", "Ход устарел. Обнови состояние серии")
+            if map_name not in turn["mapIds"]:
+                raise GameError("conflict", "Карта уже использована в вето")
+
+            action = turn["action"]
+            self.repo.add_veto(series_id, number, seat, action, map_name)
+            history.append({"number": number, "seat": seat, "action": action, "map": map_name})
+            if len(available_maps(history)) == 1:
+                self.repo.start_preparation(series_id, selected_maps(history))
+            return self.state(series_id, seat)
+
+    def ready(self, series_id, user_id, number):
+        with self.locked(series_id, user_id) as (lobby, series, seat):
+            maps = self.repo.maps(series_id)
+            requested = next((entry for entry in maps if entry["number"] == number), None)
+            if requested and requested["result"] is not None:
+                return self.state(series_id, seat)
+            active = current_map(maps)
+            if series["phase"] != "preparing" or active is None or number != active["number"]:
+                raise GameError("conflict", "Эта карта сейчас не готовится")
+            if self.repo.set_ready(series_id, number, seat):
+                self.play_map(lobby["id"], series, active, maps)
+            return self.state(series_id, seat)
+
+    def play_map(self, lobby_id, series, active, maps):
+        map_name = active["map"]
+        tactics = series["snapshot"]
+        result = simulate_map(
+            map_name, active["hostSide"],
+            tactics["host"]["tactics"][map_name], tactics["guest"]["tactics"][map_name], Random().random,
+        )
+        self.repo.finish_map(series["id"], active["number"], result)
+        active["result"] = result
+        score = series_score(maps)
+        winner = result["winner"]
+        if score[winner] == 2:
+            self.repo.finish(series["id"], {"score": score, "winner": winner})
+            self.players.set_lobby_status(lobby_id, "finished")
+            self.players.deactivate_members(lobby_id)
+
+    def cancel(self, series_id):
+        if any(entry["result"] is not None for entry in self.repo.maps(series_id)):
+            raise GameError("conflict", "Игра уже началась")
+        self.repo.cancel(series_id)
