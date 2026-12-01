@@ -1,6 +1,16 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { browserInviteBase } from './shared/telegram'
 import './style.css'
 
-createRoot(document.getElementById('root')).render(<App />)
+const root = createRoot(document.getElementById('root'))
+const query = new URLSearchParams(window.location.search)
+const showSeriesPreview = (import.meta.env.DEV || browserInviteBase)
+  && query.get('preview') === 'series'
+
+if (showSeriesPreview) {
+  import('./features/series/preview').then(({ SeriesPreview }) => root.render(<SeriesPreview />))
+} else {
+  root.render(<App initialScreen={query.get('section') === 'team' ? 'team' : 'home'} />)
+}

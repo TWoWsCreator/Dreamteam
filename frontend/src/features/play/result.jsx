@@ -1,5 +1,5 @@
 import React from 'react'
-import { presetName } from '../tactics/tactics'
+import { RoundLog } from './round-log'
 
 export function MatchResult({ result, participants, leave }) {
   const names = Object.fromEntries(participants.map(({ seat, name }) => [seat, name]))
@@ -13,15 +13,7 @@ export function MatchResult({ result, participants, leave }) {
         <div><dt>{names.guest}</dt><dd>{result.score.guest}</dd></div>
       </dl>
       <p>Mirage · {result.rounds.length} раундов</p>
-      <details className="round-log">
-        <summary>Раунды</summary>
-        <ol>
-          {result.rounds.map((round) => <li key={round.number}>
-            <strong>{names[round.winner]}</strong>
-            <small>{round.hostSide} · {presetName(round.hostPreset)} / {round.guestSide} · {presetName(round.guestPreset)}</small>
-          </li>)}
-        </ol>
-      </details>
+      <RoundLog rounds={result.rounds} names={names} />
       <button className="primary" type="button" onClick={leave}>На главную</button>
     </div>
   </section>

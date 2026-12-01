@@ -15,6 +15,10 @@ export function presetName(value) {
   return presets.find(([id]) => id === value)?.[1] ?? value
 }
 
+export function mapName(value) {
+  return maps.find(([id]) => id === value)?.[1] ?? value
+}
+
 export function Tactics() {
   const [map, setMap] = useState('mirage')
   const [side, setSide] = useState('T')

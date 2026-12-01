@@ -3,6 +3,7 @@ import { api } from '../../shared/api'
 import { browserInviteBase, getInviteUrl } from '../../shared/telegram'
 import { presetName } from '../tactics/tactics'
 import { MatchResult } from './result'
+import { LiveSeries } from '../series/live-series'
 
 const lobbyStatus = {
   waiting: 'Ожидание игроков',
@@ -11,13 +12,15 @@ const lobbyStatus = {
   expired: 'Срок приглашения истёк',
 }
 
-export function Lobby({ lobbyId, lobby, setLobby, enter, leave }) {
+export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTeam }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [connection, setConnection] = useState('')
   const [copyNote, setCopyNote] = useState('')
   const [confirmClose, setConfirmClose] = useState(false)
   const inviteField = useRef(null)
+  const poll = useRef(null)
+  const updating = useRef(false)
 
   const closed = ['cancelled', 'expired', 'finished'].includes(lobby?.status)
   const inviteUrl = getInviteUrl(lobby?.inviteUrl)
@@ -25,6 +28,7 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave }) {
   useEffect(() => {
     if (!lobbyId || pending || closed) return undefined
     const controller = new AbortController()
+    poll.current = controller
     let timeout
 
     async function refresh() {
@@ -52,23 +56,46 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave }) {
     }
   }, [lobbyId, pending, closed, setLobby])
 
-  async function update(path, method, body) {
+  function applyLobby(next) {
+    setLobby(next)
+    enter(next.id)
+  }
+
+  async function update(path, method, body, apply = applyLobby) {
+    if (updating.current) return false
+    updating.current = true
+    poll.current?.abort()
     setPending(true)
     setError('')
     try {
       const next = await api(path, { method, body })
       setConfirmClose(false)
-      if (method === 'DELETE') {
-        leave()
-      } else {
-        setLobby(next)
-        enter(next.id)
-      }
+      setConnection('')
+      apply(next)
+      return true
     } catch (failure) {
       setError(failure.message)
+      return false
     } finally {
+      updating.current = false
       setPending(false)
     }
+  }
+
+  function updateSeries(action, method, body) {
+    const seriesId = lobby.series.id
+    return update(`/series/${seriesId}/${action}`, method, body, (next) => {
+      setLobby((previous) => {
+        if (previous?.series?.id !== next.id) return previous
+        return {
+          ...previous,
+          status: next.phase === 'finished' ? 'finished' : previous.status,
+          series: next,
+          preparation: next.preparation,
+          canCancel: previous.canCancel && !next.maps.some((map) => map.result),
+        }
+      })
+    })
   }
 
   async function copyInvite() {
@@ -87,8 +114,12 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave }) {
       <p className="lead">{browserInviteBase
         ? 'Создай лобби и скопируй ссылку для второго игрока.'
         : 'Создай лобби для двоих и отправь другу ссылку в Telegram.'}</p>
-      <button type="button" className="primary" disabled={pending}
-        onClick={() => update('/lobbies', 'POST')}>{pending ? 'Создаём…' : 'Создать лобби'}</button>
+      <div className="actions">
+        <button type="button" className="primary" disabled={pending}
+          onClick={() => update('/lobbies', 'POST', { format: 'bo3' })}>Начать BO3</button>
+        <button type="button" disabled={pending}
+          onClick={() => update('/lobbies', 'POST')}>Создать лобби Mirage</button>
+      </div>
       {error && <p className="alert" role="alert">{error}</p>}
     </section>
   }
@@ -102,6 +133,26 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave }) {
     </section>
   }
 
+  const closeControls = lobby.canCancel && (
+    confirmClose
+      ? <div className="confirmation">
+        <p>Лобби закроется для обоих игроков.</p>
+        <div className="actions">
+          <button type="button" disabled={pending}
+            onClick={() => update(`/lobbies/${lobbyId}`, 'DELETE', undefined, leave)}>Подтвердить закрытие</button>
+          <button type="button" disabled={pending} onClick={() => setConfirmClose(false)}>Оставить лобби</button>
+        </div>
+      </div>
+      : <button type="button" disabled={pending} onClick={() => setConfirmClose(true)}>Закрыть лобби</button>
+  )
+
+  if (lobby.series?.format === 'bo3' && lobby.series.phase !== 'cancelled') {
+    return <LiveSeries series={lobby.series} participants={lobby.participants} pending={pending}
+      error={error || connection} onMove={(body) => updateSeries('veto', 'POST', body)}
+      onReady={(body) => updateSeries('ready', 'PUT', body)} onRestart={newGame} onTeam={openTeam}
+      closeControls={closeControls} />
+  }
+
   if (lobby.status === 'finished' && lobby.series?.result) {
     return <MatchResult result={lobby.series.result} participants={lobby.participants} leave={leave} />
   }
@@ -112,7 +163,9 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave }) {
 
   return <section className="view">
     <h1>Лобби друга</h1>
-    <p className="lead" role="status">{lobbyStatus[lobby.status]}</p>
+    <p className="lead" role="status">{lobby.format === 'bo3' && !closed
+      ? (participants.length === 2 ? 'Ожидание готовности игроков · BO3' : 'Ожидание друга · BO3')
+      : lobbyStatus[lobby.status]}</p>
     <div className="panel">
       <ul className="participants">
         {participants.map((participant) => <li key={participant.you ? 'you' : 'friend'}>
@@ -140,16 +193,9 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave }) {
             onClick={() => update(`/lobbies/${lobbyId}/ready`, 'PUT', { ready: legacySeries || !you.ready })}>
             {legacySeries ? 'Продолжить' : you.ready ? 'Снять готовность' : 'Я готов'}
           </button>}
-          {lobby.canCancel && !confirmClose && <button type="button" disabled={pending}
-            onClick={() => setConfirmClose(true)}>Закрыть лобби</button>}
+          {lobby.canCancel && !confirmClose && closeControls}
         </div>
-        {confirmClose && <div className="confirmation">
-          <p>Лобби закроется для обоих игроков.</p>
-          <div className="actions">
-            <button type="button" disabled={pending} onClick={() => update(`/lobbies/${lobbyId}`, 'DELETE')}>Подтвердить закрытие</button>
-            <button type="button" disabled={pending} onClick={() => setConfirmClose(false)}>Оставить лобби</button>
-          </div>
-        </div>}
+        {confirmClose && closeControls}
       </>}
       {(error || connection) && <p role="alert" className="alert">{error || connection}</p>}
     </div>
