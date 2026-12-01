@@ -3,6 +3,7 @@ from random import Random
 from ..domain.errors import GameError
 from ..domain.rules import DEFAULT_PRESET
 from ..domain.simulation import MIRAGE, simulate_mirage
+from .bo3 import Bo3Service
 
 
 class Game:
@@ -10,6 +11,7 @@ class Game:
         self.unit = unit
         self.players = unit.players
         self.series = unit.series
+        self.bo3 = Bo3Service(unit)
 
     def health(self):
         self.players.health()
@@ -42,16 +44,18 @@ class Game:
         with self.unit.transaction():
             self.players.save_tactic(user_id, map_name, side, preset)
 
-    def create_lobby(self, user_id):
+    def create_lobby(self, user_id, match_format="mirage"):
         with self.unit.transaction():
             self.players.release_expired_lobbies()
             self.players.lock_account(user_id)
             existing = self.players.active_lobby(user_id)
             if existing:
                 if existing["host_id"] == user_id:
+                    if existing["match_format"] != match_format:
+                        raise GameError("conflict", "Сначала закрой лобби другого формата")
                     return self.lobby(existing["id"], user_id)
                 raise GameError("conflict", "Ты уже в другом лобби")
-            lobby_id = self.players.create_lobby(user_id)
+            lobby_id = self.players.create_lobby(user_id, match_format)
             return self.lobby(lobby_id, user_id)
 
     def join(self, lobby_id, user_id):
@@ -99,14 +103,12 @@ class Game:
             status = "ready" if lobby["status"] == "started" else lobby["status"]
             if status == "waiting" and not lobby["valid"] and not lobby["guest_joined"]:
                 status = "expired"
-            side = "T" if lobby["host_id"] == user_id else "CT"
-            return {
+            response = {
                 "id": lobby_id,
                 "status": status,
                 "series": series,
                 "canInvite": lobby["host_id"] == user_id and status == "waiting" and lobby["valid"],
                 "canCancel": status in ("waiting", "ready"),
-                "preparation": {"map": MIRAGE, "side": side, "preset": self.mirage_tactics(user_id)[side]},
                 "participants": [
                     {
                         "name": m["display_name"],
@@ -117,11 +119,30 @@ class Game:
                     for m in self.players.members(lobby_id)
                 ],
             }
+            if lobby["match_format"] == "bo3":
+                self.fill_bo3_lobby(response, series, user_id, lobby["host_id"])
+            else:
+                side = "T" if lobby["host_id"] == user_id else "CT"
+                response["preparation"] = {"map": MIRAGE, "side": side, "preset": self.mirage_tactics(user_id)[side]}
+            return response
+
+    def fill_bo3_lobby(self, response, series, user_id, host_id):
+        response.update(format="bo3", preparation=None)
+        if series is None:
+            return
+        seat = self.bo3.seat(host_id, user_id)
+        state = self.bo3.state(series["id"], seat)
+        response["series"] = state
+        response["preparation"] = state["preparation"]
+        if any(entry["result"] is not None for entry in state["maps"]):
+            response["canCancel"] = False
 
     def read_series(self, series_id, user_id):
         result = self.series.find_for_player(series_id, user_id)
         if result is None:
             raise GameError("not_found", "Серия не найдена")
+        if self.unit.bo3.find(series_id) is not None:
+            return self.bo3.read(series_id, user_id)
         return result
 
     def mirage_tactics(self, user_id):
@@ -149,10 +170,20 @@ class Game:
                     raise GameError("conflict", "Карта уже сыграна")
                 return self.lobby(lobby_id, user_id)
             self.require_open(lobby)
+            if lobby["match_format"] == "bo3" and lobby["status"] == "started":
+                if not value:
+                    raise GameError("conflict", "Серия уже началась")
+                return self.lobby(lobby_id, user_id)
             self.players.set_member_ready(lobby_id, user_id, value)
             members = self.players.members(lobby_id)
             if len(members) == 2 and all(member["ready"] for member in members):
-                self.finish_map(lobby_id, lobby["host_id"], members)
+                if lobby["match_format"] == "bo3":
+                    self.series.start(lobby_id)
+                    series = self.series.find_by_lobby(lobby_id)
+                    self.bo3.start(series["id"], lobby["host_id"], members)
+                    self.players.set_lobby_status(lobby_id, "started")
+                else:
+                    self.finish_map(lobby_id, lobby["host_id"], members)
             return self.lobby(lobby_id, user_id)
 
     def cancel(self, lobby_id, user_id):
@@ -163,7 +194,10 @@ class Game:
                 raise GameError("conflict", "Карта уже сыграна")
             if lobby["status"] != "cancelled":
                 self.require_open(lobby)
-                self.series.cancel_pending(lobby_id)
+                if lobby["match_format"] == "bo3" and lobby["status"] == "started":
+                    self.bo3.cancel(self.series.find_by_lobby(lobby_id)["id"])
+                else:
+                    self.series.cancel_pending(lobby_id)
                 self.players.set_lobby_status(lobby_id, "cancelled")
                 self.players.deactivate_members(lobby_id)
             return self.lobby(lobby_id, user_id)

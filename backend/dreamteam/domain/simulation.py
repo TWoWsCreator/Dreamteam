@@ -11,10 +11,18 @@ def host_chance(host_preset, guest_preset):
 
 
 def simulate_mirage(host_tactics, guest_tactics, sample):
+    return simulate_map(MIRAGE, "T", host_tactics, guest_tactics, sample)
+
+
+def simulate_map(map_name, starting_side, host_tactics, guest_tactics, sample):
     rounds = []
     score = {"host": 0, "guest": 0}
+    opposite_side = {"T": "CT", "CT": "T"}
+    host_side = starting_side
     while max(score.values()) < WINNING_SCORE:
-        host_side, guest_side = ("T", "CT") if len(rounds) < SWITCH_AFTER else ("CT", "T")
+        if len(rounds) == SWITCH_AFTER:
+            host_side = opposite_side[host_side]
+        guest_side = opposite_side[host_side]
         host_preset = host_tactics[host_side]
         guest_preset = guest_tactics[guest_side]
         winner = "host" if sample() < host_chance(host_preset, guest_preset) else "guest"
@@ -27,4 +35,4 @@ def simulate_mirage(host_tactics, guest_tactics, sample):
             "guestPreset": guest_preset,
             "winner": winner,
         })
-    return {"map": MIRAGE, "score": score, "winner": rounds[-1]["winner"], "rounds": rounds}
+    return {"map": map_name, "score": score, "winner": rounds[-1]["winner"], "rounds": rounds}

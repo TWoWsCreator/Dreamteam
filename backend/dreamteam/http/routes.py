@@ -1,5 +1,6 @@
 import hmac
 import re
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -31,6 +32,19 @@ class Tactic(BaseModel):
 
 class Readiness(BaseModel):
     ready: StrictBool
+
+
+class LobbyOptions(BaseModel):
+    format: Literal["mirage", "bo3"] = "mirage"
+
+
+class VetoMove(BaseModel):
+    turn: int = Field(strict=True, ge=1, le=6)
+    map: Map
+
+
+class MapReadiness(BaseModel):
+    number: int = Field(strict=True, ge=1, le=3)
 
 
 def create_router(database_url, auth, bot_username, secure_cookie):
@@ -75,8 +89,8 @@ def create_router(database_url, auth, bot_username, secure_cookie):
         return body
 
     @router.post("/lobbies")
-    def create_lobby(user_id: int = Depends(user), service: Game = Depends(game)):
-        return lobby_response(service.create_lobby(user_id))
+    def create_lobby(body: LobbyOptions | None = None, user_id: int = Depends(user), service: Game = Depends(game)):
+        return lobby_response(service.create_lobby(user_id, body.format if body else "mirage"))
 
     @router.post("/lobbies/join")
     def join(body: Invitation, user_id: int = Depends(user), service: Game = Depends(game)):
@@ -105,5 +119,15 @@ def create_router(database_url, auth, bot_username, secure_cookie):
     @router.get("/series/{series_id}")
     def series(series_id: UUID, user_id: int = Depends(user), service: Game = Depends(game)):
         return service.read_series(series_id, user_id)
+
+    @router.post("/series/{series_id}/veto")
+    def series_veto(series_id: UUID, body: VetoMove, user_id: int = Depends(user),
+                    service: Game = Depends(game)):
+        return service.bo3.veto(series_id, user_id, body.turn, body.map)
+
+    @router.put("/series/{series_id}/ready")
+    def series_ready(series_id: UUID, body: MapReadiness, user_id: int = Depends(user),
+                     service: Game = Depends(game)):
+        return service.bo3.ready(series_id, user_id, body.number)
 
     return router

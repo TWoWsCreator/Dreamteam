@@ -56,7 +56,7 @@ class PostgresRepository:
 
     def active_lobby(self, user_id):
         return self.db.execute(
-            """SELECT l.id, l.host_id, l.status FROM lobby_members m JOIN lobbies l ON l.id = m.lobby_id
+            """SELECT l.id, l.host_id, l.status, l.match_format FROM lobby_members m JOIN lobbies l ON l.id = m.lobby_id
                WHERE m.telegram_id = %s AND m.active
                  AND (l.guest_joined OR l.status = 'started' OR l.expires_at > clock_timestamp())""",
             (user_id,),
@@ -76,12 +76,12 @@ class PostgresRepository:
     def lock_account(self, user_id):
         self.db.execute("SELECT telegram_id FROM accounts WHERE telegram_id = %s FOR NO KEY UPDATE", (user_id,))
 
-    def create_lobby(self, user_id):
+    def create_lobby(self, user_id, match_format="mirage"):
         lobby_id = uuid4()
         self.db.execute(
-            """INSERT INTO lobbies (id, host_id, expires_at)
-               VALUES (%s, %s, clock_timestamp() + INTERVAL '30 minutes')""",
-            (lobby_id, user_id),
+            """INSERT INTO lobbies (id, host_id, expires_at, match_format)
+               VALUES (%s, %s, clock_timestamp() + INTERVAL '30 minutes', %s)""",
+            (lobby_id, user_id, match_format),
         )
         self.add_member(lobby_id, user_id)
         return lobby_id
