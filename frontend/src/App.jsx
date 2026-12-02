@@ -75,9 +75,9 @@ function rememberLobby(id, invite) {
   } catch {}
 }
 
-export function App() {
+export function App({ initialScreen = 'home' }) {
   const [profile, setProfile] = useState(null)
-  const [screen, setScreen] = useState('home')
+  const [screen, setScreen] = useState(initialScreen)
   const [tacticsOpened, setTacticsOpened] = useState(false)
   const [lobby, setLobby] = useState(null)
   const [lobbyId, setLobbyId] = useState(null)
@@ -160,11 +160,11 @@ export function App() {
     setScreen(next)
   }
 
-  function leaveLobby() {
+  function clearLobby(nextScreen) {
     setLobby(null)
     setLobbyId(null)
     setInviteError('')
-    setScreen('home')
+    setScreen(nextScreen)
   }
 
   function openLastResult() {
@@ -188,7 +188,8 @@ export function App() {
         {screen === 'team' && <Team players={profile.team} />}
         {screen === 'play' && <>
           {inviteError && <p className="alert" role="alert">{inviteError}</p>}
-          <Lobby lobbyId={lobbyId} lobby={lobby} setLobby={setLobby} enter={setLobbyId} leave={leaveLobby} />
+          <Lobby lobbyId={lobbyId} lobby={lobby} setLobby={setLobby} enter={setLobbyId}
+            leave={() => clearLobby('home')} newGame={() => clearLobby('play')} openTeam={() => navigate('team')} />
         </>}
         {tacticsOpened && <div hidden={screen !== 'tactics'}><Tactics /></div>}
         {screen === 'profile' && <section className="view">

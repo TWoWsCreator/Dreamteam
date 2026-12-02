@@ -1,0 +1,71 @@
+.series-flow {
+  display: grid;
+  gap: 1.15rem;
+}
+.series-preview {
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+}
+.series-flow h2 { margin: 0; font-size: 1.15rem; }
+.series-flow .lead { margin: 0; }
+.series-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+}
+.series-turn { color: var(--accent); margin: 0; }
+.series-section, .preview-controls {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.series-section > button, .preview-controls > button { justify-self: start; }
+.series-flow button:disabled { cursor: default; }
+.veto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: .6rem;
+}
+.veto-map {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .6rem;
+  min-height: 4rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: .7rem .8rem;
+  background: var(--surface);
+}
+.veto-map:has(:enabled) { cursor: pointer; }
+.veto-map:has(:focus-visible), .veto-map:has(:checked) { border-color: var(--accent); }
+.veto-map[data-state="pick"] { border-color: #5c8057; }
+.veto-map[data-state="ban"] strong { text-decoration: line-through; }
+.series-history ol, .series-results { padding: 0; margin: 0; list-style: none; }
+.series-history li, .series-results > li { border-bottom: 1px solid var(--line); }
+.series-history li, .series-results > li > details > summary, .series-unplayed {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .3rem 1rem;
+  padding: .65rem 0;
+}
+.series-history li span, .series-unplayed span { color: var(--muted); }
+.series-results > li > details > summary { min-height: 44px; cursor: pointer; }
+.series-results > li > details > summary strong::before { content: '▸ '; color: var(--accent); }
+.series-results > li > details[open] > summary strong::before { content: '▾ '; }
+.series-link { color: var(--accent); display: inline-flex; align-items: center; min-height: 44px; }
+.series-help {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 1.25rem;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+}
+.series-help::backdrop { background: #000a; }
+.series-help button { margin: .25rem .5rem .25rem 0; }
