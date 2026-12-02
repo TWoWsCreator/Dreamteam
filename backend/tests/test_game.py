@@ -34,6 +34,20 @@ def test_auth_rejects_modified_expired_and_ambiguous_payloads():
         auth.verify_session(token.replace("123.", "124.", 1))
 
 
+def test_stale_signed_launch_requires_matching_live_session(client_factory, player):
+    first = player(100, "Первый")
+    second = player(200, "Второй")
+    payload = {"initData": signed_data(100, "Первый", offset=-1000)}
+
+    restored = first.post("/api/session", json=payload)
+    assert restored.status_code == 200
+    assert restored.json()["displayName"] == "Первый"
+    assert "set-cookie" not in restored.headers
+    assert second.post("/api/session", json=payload).status_code == 401
+    assert client_factory().post("/api/session", json=payload).status_code == 401
+    assert first.post("/api/session", json={"initData": payload["initData"] + "x"}).status_code == 401
+
+
 def test_profile_and_tactics_survive_new_session(client_factory, player, database):
     anonymous = client_factory()
     assert anonymous.get("/api/me").status_code == 401

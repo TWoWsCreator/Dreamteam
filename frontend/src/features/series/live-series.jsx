@@ -1,8 +1,10 @@
 import React from 'react'
 import { mapName } from '../tactics/tactics'
-import { SeriesPreparation, SeriesResult } from './series'
+import { SeriesHelp, SeriesPreparation, SeriesResult } from './series'
 import { Veto } from './veto'
 import './series.css'
+
+const helpStage = { awaiting_veto: 'veto', preparing: 'preparation', finished: 'result' }
 
 export function LiveSeries({
   series, participants, pending, error, onMove, onReady, onRestart, onTeam, closeControls,
@@ -32,6 +34,7 @@ export function LiveSeries({
       maps={maps} names={names} score={score} winner={result.winner}
       onRestart={onRestart} restartLabel="Новая игра с другом" onTeam={onTeam} />}
     {error && <p className="alert" role="alert">{error}</p>}
+    <div className="actions"><SeriesHelp stage={helpStage[phase]} /></div>
     {closeControls && <div className="actions">{closeControls}</div>}
   </section>
 }

@@ -7,6 +7,12 @@
 }
 .series-flow h2 { margin: 0; font-size: 1.15rem; }
 .series-flow .lead { margin: 0; }
+.series-flow .scoreboard > div,
+.series-flow .participants li > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.series-flow .participants li > span { flex: 0 0 auto; }
 .series-preview-bar {
   display: flex;
   flex-wrap: wrap;

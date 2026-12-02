@@ -3,10 +3,10 @@ import re
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, StrictBool
 
-from ..auth import InvalidCredentials
+from ..auth import ExpiredLaunch, InvalidCredentials
 from ..domain.errors import GameError
 from ..domain.rules import Map, Preset, Side
 from ..services.game import Game
@@ -63,9 +63,16 @@ def create_router(database_url, auth, bot_username, secure_cookie):
         return {"status": "ok"}
 
     @router.post("/session")
-    def login(body: Login, response: Response, service: Game = Depends(game)):
+    def login(body: Login, response: Response, session: str | None = Cookie(default=None, alias=SESSION),
+              service: Game = Depends(game)):
         try:
-            player = auth.verify_init_data(body.initData)
+            try:
+                player = auth.verify_init_data(body.initData)
+            except ExpiredLaunch as failure:
+                user_id = auth.verify_session(session or "")
+                if user_id != failure.player.id or not service.account_exists(user_id):
+                    raise InvalidCredentials
+                return service.profile(user_id)
         except InvalidCredentials:
             raise HTTPException(401, "Не удалось подтвердить вход через Telegram") from None
         profile = service.login(player)

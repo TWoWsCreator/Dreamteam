@@ -16,6 +16,12 @@ class TelegramUser:
     name: str
 
 
+class ExpiredLaunch(InvalidCredentials):
+    def __init__(self, player: TelegramUser):
+        super().__init__("Telegram launch data expired")
+        self.player = player
+
+
 class TelegramAuth:
     def __init__(self, bot_token: str):
         self.init_key = hmac.digest(b"WebAppData", bot_token.encode(), "sha256")
@@ -34,7 +40,7 @@ class TelegramAuth:
             if not hmac.compare_digest(supplied, expected):
                 raise ValueError
             age = int(time.time()) - int(fields["auth_date"])
-            if not -30 <= age <= 900:
+            if age < -30:
                 raise ValueError
 
             user = json.loads(fields["user"])
@@ -42,9 +48,13 @@ class TelegramAuth:
             if type(user_id) is not int or not 0 < user_id < 2**52:
                 raise ValueError
             name = " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x)
-            return TelegramUser(user_id, name.strip()[:128] or "Игрок")
+            player = TelegramUser(user_id, name.strip()[:128] or "Игрок")
         except (TypeError, ValueError, KeyError) as exc:
             raise InvalidCredentials from exc
+
+        if age > 900:
+            raise ExpiredLaunch(player)
+        return player
 
     def issue_session(self, user_id: int) -> str:
         body = f"{user_id}.{int(time.time()) + 86400}"

@@ -12,9 +12,20 @@ const lobbyStatus = {
   expired: 'Срок приглашения истёк',
 }
 
+function seriesActionConfirmed(lobby, seriesId, action, body) {
+  const series = lobby.series
+  if (series?.id !== seriesId) return false
+  if (action === 'veto') {
+    return series.veto.history.some((move) =>
+      move.number === body.turn && move.map === body.map && move.seat === series.seat)
+  }
+  const map = series.maps.find((entry) => entry.number === body.number)
+  return series.seat === 'host' ? map?.hostReady === true : map?.guestReady === true
+}
+
 export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTeam }) {
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [commandError, setCommandError] = useState(null)
   const [connection, setConnection] = useState('')
   const [copyNote, setCopyNote] = useState('')
   const [confirmClose, setConfirmClose] = useState(false)
@@ -24,6 +35,7 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
 
   const closed = ['cancelled', 'expired', 'finished'].includes(lobby?.status)
   const inviteUrl = getInviteUrl(lobby?.inviteUrl)
+  const error = commandError?.message
 
   useEffect(() => {
     if (!lobbyId || pending || closed) return undefined
@@ -37,6 +49,7 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
         if (controller.signal.aborted) return
         setLobby(next)
         setConnection('')
+        setCommandError((current) => current?.confirmedBy?.(next) ? null : current)
       } catch (failure) {
         if (controller.signal.aborted) return
         setConnection(failure.message)
@@ -61,12 +74,12 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
     enter(next.id)
   }
 
-  async function update(path, method, body, apply = applyLobby) {
+  async function update(path, method, body, { apply = applyLobby, confirmedBy } = {}) {
     if (updating.current) return false
     updating.current = true
     poll.current?.abort()
     setPending(true)
-    setError('')
+    setCommandError(null)
     try {
       const next = await api(path, { method, body })
       setConfirmClose(false)
@@ -74,7 +87,7 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
       apply(next)
       return true
     } catch (failure) {
-      setError(failure.message)
+      setCommandError({ message: failure.message, confirmedBy })
       return false
     } finally {
       updating.current = false
@@ -84,17 +97,34 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
 
   function updateSeries(action, method, body) {
     const seriesId = lobby.series.id
-    return update(`/series/${seriesId}/${action}`, method, body, (next) => {
-      setLobby((previous) => {
-        if (previous?.series?.id !== next.id) return previous
-        return {
-          ...previous,
-          status: next.phase === 'finished' ? 'finished' : previous.status,
-          series: next,
-          preparation: next.preparation,
-          canCancel: previous.canCancel && !next.maps.some((map) => map.result),
-        }
-      })
+    return update(`/series/${seriesId}/${action}`, method, body, {
+      confirmedBy: (next) => seriesActionConfirmed(next, seriesId, action, body),
+      apply(next) {
+        setLobby((previous) => {
+          if (previous?.series?.id !== next.id) return previous
+          return {
+            ...previous,
+            status: next.phase === 'finished' ? 'finished' : previous.status,
+            series: next,
+            preparation: next.preparation,
+            canCancel: previous.canCancel && !next.maps.some((map) => map.result),
+          }
+        })
+      },
+    })
+  }
+
+  function setLobbyReady(ready) {
+    return update(`/lobbies/${lobbyId}/ready`, 'PUT', { ready }, {
+      confirmedBy: (next) => next.id === lobbyId
+        && next.participants.some((participant) => participant.you && participant.ready === ready),
+    })
+  }
+
+  function closeLobby() {
+    return update(`/lobbies/${lobbyId}`, 'DELETE', undefined, {
+      apply: leave,
+      confirmedBy: (next) => next.id === lobbyId && next.status === 'cancelled',
     })
   }
 
@@ -139,7 +169,7 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
         <p>Лобби закроется для обоих игроков.</p>
         <div className="actions">
           <button type="button" disabled={pending}
-            onClick={() => update(`/lobbies/${lobbyId}`, 'DELETE', undefined, leave)}>Подтвердить закрытие</button>
+            onClick={closeLobby}>Подтвердить закрытие</button>
           <button type="button" disabled={pending} onClick={() => setConfirmClose(false)}>Оставить лобби</button>
         </div>
       </div>
@@ -190,7 +220,7 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
         {inviteUrl && copyNote && <p role="status">{copyNote}</p>}
         <div className="actions">
           {you && <button type="button" className="primary" disabled={pending}
-            onClick={() => update(`/lobbies/${lobbyId}/ready`, 'PUT', { ready: legacySeries || !you.ready })}>
+            onClick={() => setLobbyReady(legacySeries || !you.ready)}>
             {legacySeries ? 'Продолжить' : you.ready ? 'Снять готовность' : 'Я готов'}
           </button>}
           {lobby.canCancel && !confirmClose && closeControls}
