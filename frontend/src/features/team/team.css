@@ -1,0 +1,69 @@
+.team-sections { margin-bottom: 1.15rem; }
+.team-sections button[aria-pressed=true] {
+  border-color: var(--accent);
+  background: #36271c;
+  color: var(--accent);
+}
+.team-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem;
+  margin-top: 1.25rem;
+}
+.team-filters .field { flex: 1 1 15rem; min-width: 0; }
+.team-filters select, .team-view button { min-height: 48px; }
+.team-count { margin: .75rem 0 0; }
+.collection-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.collection-card {
+  display: grid;
+  align-content: start;
+  gap: .45rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.collection-card p { margin: 0; color: var(--muted); }
+.collection-card .player-power { margin: 0 0 .45rem; }
+.collection-card button { justify-self: stretch; }
+.team-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .4rem .8rem;
+}
+.team-card-heading .player-role { margin: 0; }
+.team-in-lineup {
+  color: var(--green);
+  font-weight: 650;
+}
+.team-notice { color: var(--green); }
+.team-dialog {
+  width: min(100% - 1.5rem, 42rem);
+  max-height: calc(100dvh - 1.5rem);
+  padding: clamp(.85rem, 4vw, 1.4rem);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #1b1915;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.team-dialog::backdrop { background: #000a; }
+.team-dialog h2 { margin: 0; }
+.team-dialog-content { display: grid; gap: .9rem; }
+.team-dialog-content > p, .team-comparison .panel > p { margin: 0; }
+.team-dialog-content > button { justify-self: start; }
+.team-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+}
+.team-comparison .panel { min-width: 0; }
+.team-card-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  gap: .5rem;
+  margin: .55rem 0 0;
+}
+.team-card-details dt { color: var(--muted); }
+.team-card-details dd { margin: .15rem 0 0; font-weight: 700; }

@@ -185,7 +185,7 @@ export function App({ initialScreen = 'home' }) {
       {profile && <>
         {error && <p className="alert" role="alert">{error}</p>}
         {screen === 'home' && <Home profile={profile} lobbyId={lobbyId} navigate={navigate} openLastResult={openLastResult} />}
-        {screen === 'team' && <Team players={profile.team} />}
+        <div hidden={screen !== 'team'}><Team players={profile.team} /></div>
         {screen === 'play' && <>
           {inviteError && <p className="alert" role="alert">{inviteError}</p>}
           <Lobby lobbyId={lobbyId} lobby={lobby} setLobby={setLobby} enter={setLobbyId}

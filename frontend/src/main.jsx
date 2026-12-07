@@ -6,11 +6,12 @@ import './style.css'
 
 const root = createRoot(document.getElementById('root'))
 const query = new URLSearchParams(window.location.search)
-const showSeriesPreview = (import.meta.env.DEV || browserInviteBase)
-  && query.get('preview') === 'series'
+const preview = (import.meta.env.DEV || browserInviteBase) && query.get('preview')
 
-if (showSeriesPreview) {
+if (preview === 'series') {
   import('./features/series/preview').then(({ SeriesPreview }) => root.render(<SeriesPreview />))
+} else if (preview === 'collection') {
+  import('./features/team/preview').then(({ CollectionPreview }) => root.render(<CollectionPreview />))
 } else {
   root.render(<App initialScreen={query.get('section') === 'team' ? 'team' : 'home'} />)
 }
