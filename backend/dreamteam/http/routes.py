@@ -1,9 +1,9 @@
 import hmac
 import re
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Path, Response
 from pydantic import BaseModel, Field, StrictBool
 
 from ..auth import ExpiredLaunch, InvalidCredentials
@@ -28,6 +28,11 @@ class Tactic(BaseModel):
     map: Map
     side: Side
     preset: Preset
+
+
+class TeamReplacement(BaseModel):
+    cardId: UUID
+    expectedVersion: int = Field(strict=True, ge=1)
 
 
 class Readiness(BaseModel):
@@ -85,6 +90,15 @@ def create_router(database_url, auth, bot_username, secure_cookie):
     @router.get("/me")
     def profile(user_id: int = Depends(user), service: Game = Depends(game)):
         return service.profile(user_id)
+
+    @router.get("/team")
+    def team(user_id: int = Depends(user), service: Game = Depends(game)):
+        return service.team.read(user_id)
+
+    @router.put("/team/slots/{slot}")
+    def replace_team_player(slot: Annotated[int, Path(ge=1, le=5)], body: TeamReplacement,
+                            user_id: int = Depends(user), service: Game = Depends(game)):
+        return service.team.replace(user_id, slot, body.cardId, body.expectedVersion)
 
     @router.get("/tactics")
     def tactics(user_id: int = Depends(user), service: Game = Depends(game)):

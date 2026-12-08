@@ -75,6 +75,11 @@ function rememberLobby(id, invite) {
   } catch {}
 }
 
+function withTeamSnapshot(profile, snapshot) {
+  if (!profile || snapshot.squadVersion < (profile.squadVersion ?? 0)) return profile
+  return { ...profile, ...snapshot }
+}
+
 export function App({ initialScreen = 'home' }) {
   const [profile, setProfile] = useState(null)
   const [screen, setScreen] = useState(initialScreen)
@@ -83,6 +88,7 @@ export function App({ initialScreen = 'home' }) {
   const [lobbyId, setLobbyId] = useState(null)
   const [error, setError] = useState('')
   const [inviteError, setInviteError] = useState('')
+  const [teamError, setTeamError] = useState('')
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -154,6 +160,39 @@ export function App({ initialScreen = 'home' }) {
     return () => back.offClick(home)
   }, [screen])
 
+  const signedIn = Boolean(profile)
+  useEffect(() => {
+    if (screen !== 'team' || !signedIn) return undefined
+    const controller = new AbortController()
+    const { signal } = controller
+    setTeamError('')
+    api('/team', { signal }).then((snapshot) => {
+      if (!signal.aborted) setProfile((current) => withTeamSnapshot(current, snapshot))
+    }).catch((failure) => {
+      if (!signal.aborted) setTeamError(failure.message)
+    })
+    return () => controller.abort()
+  }, [screen, signedIn])
+
+  async function replacePlayer({ slot, cardId, expectedVersion }) {
+    try {
+      const snapshot = await api(`/team/slots/${slot}`, {
+        method: 'PUT',
+        body: { cardId, expectedVersion },
+      })
+      setProfile((current) => withTeamSnapshot(current, snapshot))
+    } catch (failure) {
+      if (failure.status === 409 || failure.status === 0 || failure.status >= 500) {
+        const snapshot = await api('/team').catch(() => null)
+        if (snapshot) {
+          setProfile((current) => withTeamSnapshot(current, snapshot))
+          if (snapshot.team.some((card) => card.slot === slot && card.cardId === cardId)) return
+        }
+      }
+      throw failure
+    }
+  }
+
   function navigate(next) {
     setInviteError('')
     if (next === 'tactics') setTacticsOpened(true)
@@ -185,7 +224,11 @@ export function App({ initialScreen = 'home' }) {
       {profile && <>
         {error && <p className="alert" role="alert">{error}</p>}
         {screen === 'home' && <Home profile={profile} lobbyId={lobbyId} navigate={navigate} openLastResult={openLastResult} />}
-        <div hidden={screen !== 'team'}><Team players={profile.team} /></div>
+        <div hidden={screen !== 'team'}>
+          {teamError && <p className="alert" role="alert">{teamError}</p>}
+          <Team players={profile.team} collection={profile.collection} squadVersion={profile.squadVersion}
+            replacePlayer={profile.squadVersion === undefined ? undefined : replacePlayer} />
+        </div>
         {screen === 'play' && <>
           {inviteError && <p className="alert" role="alert">{inviteError}</p>}
           <Lobby lobbyId={lobbyId} lobby={lobby} setLobby={setLobby} enter={setLobbyId}

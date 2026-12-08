@@ -20,26 +20,10 @@ class PostgresRepository:
             (user.id, user.name),
         )
 
-    def grant_starting_team(self, user_id):
-        self.db.execute(
-            """INSERT INTO team_players (telegram_id, slot, template_code, power)
-               SELECT %s, slot, code, power FROM card_templates
-               ON CONFLICT (telegram_id, slot) DO NOTHING""",
-            (user_id,),
-        )
-
     def account(self, user_id):
         return self.db.execute(
             "SELECT display_name FROM accounts WHERE telegram_id = %s", (user_id,)
         ).fetchone()
-
-    def team(self, user_id):
-        return self.db.execute(
-            """SELECT t.slot, c.role, c.name, c.description, t.power
-               FROM team_players t JOIN card_templates c ON c.code = t.template_code
-               WHERE t.telegram_id = %s ORDER BY t.slot""",
-            (user_id,),
-        ).fetchall()
 
     def list_tactics(self, user_id):
         return self.db.execute(

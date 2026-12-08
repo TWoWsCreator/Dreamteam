@@ -15,6 +15,7 @@ class Bo3Service:
         self.unit = unit
         self.repo = unit.bo3
         self.players = unit.players
+        self.team = unit.team
 
     def start(self, series_id, host_id, members):
         snapshot = {}
@@ -25,7 +26,7 @@ class Bo3Service:
             for selection in self.players.list_tactics(player_id):
                 if selection["map"] in tactics:
                     tactics[selection["map"]][selection["side"]] = selection["preset"]
-            snapshot[seat] = {"team": self.players.team(player_id), "tactics": tactics}
+            snapshot[seat] = {"team": self.team.lineup(player_id), "tactics": tactics}
         self.repo.save_snapshot(series_id, RULES_VERSION, snapshot)
 
     @staticmethod

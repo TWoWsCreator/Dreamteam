@@ -4,6 +4,7 @@ from ..domain.errors import GameError
 from ..domain.rules import DEFAULT_PRESET
 from ..domain.simulation import MIRAGE, simulate_mirage
 from .bo3 import Bo3Service
+from .team import TeamService
 
 
 class Game:
@@ -12,6 +13,7 @@ class Game:
         self.players = unit.players
         self.series = unit.series
         self.bo3 = Bo3Service(unit)
+        self.team = TeamService(unit)
 
     def health(self):
         self.players.health()
@@ -22,7 +24,7 @@ class Game:
     def login(self, user):
         with self.unit.transaction():
             self.players.save_account(user)
-            self.players.grant_starting_team(user.id)
+            self.unit.team.grant_starting_team(user.id)
             return self.profile(user.id)
 
     def profile(self, user_id):
@@ -31,7 +33,7 @@ class Game:
         last_finished = self.series.last_finished_lobby(user_id)
         return {
             "displayName": player["display_name"],
-            "team": self.players.team(user_id),
+            **self.team.read(user_id),
             "activeLobby": active["id"] if active else None,
             "activeSeries": bool(active and active["status"] == "started"),
             "lastFinishedLobby": last_finished["lobby_id"] if last_finished else None,
