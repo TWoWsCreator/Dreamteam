@@ -42,3 +42,33 @@ def test_probability_boundary_and_no_extra_rounds():
     assert [entry["winner"] for entry in result["rounds"][:2]] == ["host", "guest"]
     assert result["score"] == {"host": 1, "guest": 13}
     assert len(result["rounds"]) == 14
+
+
+def test_advanced_plans_depend_on_map_and_can_reverse_base_advantage():
+    from dreamteam.domain.simulation import map_chance
+
+    host = {"preset": "fast", "approach": "stack"}
+    guest = {"preset": "hold", "approach": "flank"}
+    assert map_chance("train", host, guest) == 0.5
+    guest["preset"] = "fast"
+    assert map_chance("train", host, guest) == 0.43
+    assert map_chance("nuke", host, guest) == 0.47
+    assert map_chance("train", guest, host) == 0.57
+    host["approach"] = "control"
+    guest = {"preset": "hold", "approach": "stack"}
+    assert map_chance("nuke", host, guest) == 0.48
+
+
+def test_advanced_plans_change_with_sides():
+    from dreamteam.domain.simulation import simulate_map
+
+    host = {
+        "T": {"preset": "balanced", "approach": "control"},
+        "CT": {"preset": "fast", "approach": "flank"},
+    }
+    guest = {"T": "hold", "CT": "fast"}
+    result = simulate_map("mirage", "T", host, guest, lambda: 0)
+    assert result["rounds"][0]["hostApproach"] == "control"
+    assert result["rounds"][0]["hostChance"] == 59
+    assert result["rounds"][12]["hostApproach"] == "flank"
+    assert result["rounds"][12]["hostChance"] == 57

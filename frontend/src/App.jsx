@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { api } from './shared/api'
 import { getLaunchInvite, getTelegramLaunch } from './shared/telegram'
 import { Lobby } from './features/play/lobby'
+import { Packs } from './features/packs/packs'
 import { Tactics } from './features/tactics/tactics'
 import { Team } from './features/team/team'
 
@@ -10,6 +11,7 @@ const menu = [
   ['team', 'Команда', 'team'],
   ['play', 'Играть', 'play'],
   ['tactics', 'Тактики', 'tactics'],
+  ['packs', 'Паки', 'packs'],
   ['profile', 'Профиль', 'profile'],
 ]
 
@@ -18,6 +20,7 @@ const iconPaths = {
   team: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 20v-2a4 4 0 0 0-3-4 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 3a4 4 0 0 1 0 8',
   play: 'M8 5v14l12-7z',
   tactics: 'M4 7h16 M4 12h16 M4 17h16 M8 4v6 M15 9v6 M11 14v6',
+  packs: 'M3 8l9-5 9 5v8l-9 5-9-5z M3 8l9 5 9-5 M12 13v8',
   profile: 'M20 21v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
 }
 
@@ -89,6 +92,10 @@ export function App({ initialScreen = 'home' }) {
   const [error, setError] = useState('')
   const [inviteError, setInviteError] = useState('')
   const [teamError, setTeamError] = useState('')
+  const [collectionVisit, setCollectionVisit] = useState(0)
+  const [packs, setPacks] = useState(null)
+  const [packsError, setPacksError] = useState('')
+  const [packsAttempt, setPacksAttempt] = useState(0)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -174,6 +181,36 @@ export function App({ initialScreen = 'home' }) {
     return () => controller.abort()
   }, [screen, signedIn])
 
+  useEffect(() => {
+    if (screen !== 'packs' || !signedIn) return undefined
+    const controller = new AbortController()
+    const { signal } = controller
+    setPacksError('')
+    api('/packs', { signal }).then((next) => {
+      if (!signal.aborted) setPacks(next)
+    }).catch((failure) => {
+      if (!signal.aborted) setPacksError(failure.message)
+    })
+    return () => controller.abort()
+  }, [screen, signedIn, packsAttempt])
+
+  async function openPack(command) {
+    try {
+      const result = await api('/packs/open', { method: 'POST', body: command })
+      const catalogue = await api('/packs').catch(() => null)
+      setPacks((current) => catalogue ?? { ...current, balances: result.balances, lastResult: result })
+      return result
+    } catch (failure) {
+      if (failure.status >= 400 && failure.status < 500) setPacksAttempt((previous) => previous + 1)
+      throw failure
+    }
+  }
+
+  function showCollection() {
+    setCollectionVisit((previous) => previous + 1)
+    navigate('team')
+  }
+
   async function replacePlayer({ slot, cardId, expectedVersion }) {
     try {
       const snapshot = await api(`/team/slots/${slot}`, {
@@ -226,7 +263,8 @@ export function App({ initialScreen = 'home' }) {
         {screen === 'home' && <Home profile={profile} lobbyId={lobbyId} navigate={navigate} openLastResult={openLastResult} />}
         <div hidden={screen !== 'team'}>
           {teamError && <p className="alert" role="alert">{teamError}</p>}
-          <Team players={profile.team} collection={profile.collection} squadVersion={profile.squadVersion}
+          <Team key={collectionVisit} initialSection={collectionVisit ? 'collection' : 'lineup'}
+            players={profile.team} collection={profile.collection} squadVersion={profile.squadVersion}
             replacePlayer={profile.squadVersion === undefined ? undefined : replacePlayer} />
         </div>
         {screen === 'play' && <>
@@ -235,6 +273,14 @@ export function App({ initialScreen = 'home' }) {
             leave={() => clearLobby('home')} newGame={() => clearLobby('play')} openTeam={() => navigate('team')} />
         </>}
         {tacticsOpened && <div hidden={screen !== 'tactics'}><Tactics /></div>}
+        <div hidden={screen !== 'packs'}>
+          {packsError && <div className="alert" role="alert">
+            <p>{packsError}</p>
+            <button type="button" onClick={() => setPacksAttempt((previous) => previous + 1)}>Повторить загрузку</button>
+          </div>}
+          <Packs offer={packs?.offer} balances={packs?.balances} lastResult={packs?.lastResult}
+            onOpen={openPack} onCollection={showCollection} />
+        </div>
         {screen === 'profile' && <section className="view">
           <h1>Профиль</h1>
           <div className="panel profile"><div className="avatar" aria-hidden="true">{profile.displayName.slice(0, 1)}</div>

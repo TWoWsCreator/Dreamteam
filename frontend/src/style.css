@@ -86,7 +86,7 @@ small { display: block; margin-top: .25rem; color: var(--muted); }
   bottom: 0;
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: .25rem max(.2rem, calc((100% - 680px) / 2)) max(.4rem, env(safe-area-inset-bottom));
   gap: .14rem;
   background: #1b1915;

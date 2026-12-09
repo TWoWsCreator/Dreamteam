@@ -1,9 +1,10 @@
 from random import Random
 
 from ..domain.errors import GameError
-from ..domain.rules import DEFAULT_PRESET
+from ..domain.rules import DEFAULT_APPROACH, map_tactics, tactic_fields
 from ..domain.simulation import MIRAGE, simulate_mirage
 from .bo3 import Bo3Service
+from .packs import PackService
 from .team import TeamService
 
 
@@ -14,6 +15,7 @@ class Game:
         self.series = unit.series
         self.bo3 = Bo3Service(unit)
         self.team = TeamService(unit)
+        self.packs = PackService(unit)
 
     def health(self):
         self.players.health()
@@ -25,6 +27,7 @@ class Game:
         with self.unit.transaction():
             self.players.save_account(user)
             self.unit.team.grant_starting_team(user.id)
+            self.unit.packs.grant_starting_wallet(user.id)
             return self.profile(user.id)
 
     def profile(self, user_id):
@@ -42,9 +45,9 @@ class Game:
     def tactics(self, user_id):
         return self.players.list_tactics(user_id)
 
-    def save_tactic(self, user_id, map_name, side, preset):
+    def save_tactic(self, user_id, map_name, side, preset, approach=None):
         with self.unit.transaction():
-            self.players.save_tactic(user_id, map_name, side, preset)
+            return self.players.save_tactic(user_id, map_name, side, preset, approach)
 
     def create_lobby(self, user_id, match_format="mirage"):
         with self.unit.transaction():
@@ -125,7 +128,10 @@ class Game:
                 self.fill_bo3_lobby(response, series, user_id, lobby["host_id"])
             else:
                 side = "T" if lobby["host_id"] == user_id else "CT"
-                response["preparation"] = {"map": MIRAGE, "side": side, "preset": self.mirage_tactics(user_id)[side]}
+                tactic = tactic_fields(self.mirage_tactics(user_id)[side])
+                response["preparation"] = {"map": MIRAGE, "side": side, "preset": tactic["preset"]}
+                if tactic["approach"] != DEFAULT_APPROACH:
+                    response["preparation"]["approach"] = tactic["approach"]
             return response
 
     def fill_bo3_lobby(self, response, series, user_id, host_id):
@@ -148,12 +154,7 @@ class Game:
         return result
 
     def mirage_tactics(self, user_id):
-        presets = {"T": DEFAULT_PRESET, "CT": DEFAULT_PRESET}
-        presets.update({
-            item["side"]: item["preset"] for item in self.players.list_tactics(user_id)
-            if item["map"] == MIRAGE
-        })
-        return presets
+        return map_tactics(self.players.list_tactics(user_id), MIRAGE)
 
     def finish_map(self, lobby_id, host_id, members):
         guest_id = next(member["telegram_id"] for member in members if member["telegram_id"] != host_id)

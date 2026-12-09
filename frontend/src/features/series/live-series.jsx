@@ -26,7 +26,7 @@ export function LiveSeries({
       pending={pending} onMove={(map) => onMove({ turn: veto.turn.number, map })} />}
     {phase === 'preparing' && <SeriesPreparation
       map={{ name: mapName(preparation.map) }}
-      number={preparation.number} side={preparation.side} preset={preparation.preset}
+      number={preparation.number} side={preparation.side} preset={preparation.preset} approach={preparation.approach}
       readiness={preparation.readiness} names={names} score={score} seat={seat}
       playedMaps={maps.filter((map) => map.result)}
       pending={pending} onReady={() => onReady({ number: preparation.number })} />}

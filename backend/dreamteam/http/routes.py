@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, StrictBool
 
 from ..auth import ExpiredLaunch, InvalidCredentials
 from ..domain.errors import GameError
-from ..domain.rules import Map, Preset, Side
+from ..domain.rules import Approach, Map, Preset, Side
 from ..services.game import Game
 from .dependencies import create_dependencies
 
@@ -28,11 +28,18 @@ class Tactic(BaseModel):
     map: Map
     side: Side
     preset: Preset
+    approach: Approach | None = None
 
 
 class TeamReplacement(BaseModel):
     cardId: UUID
     expectedVersion: int = Field(strict=True, ge=1)
+
+
+class PackOpening(BaseModel):
+    offerId: str = Field(min_length=1, max_length=64)
+    operationId: UUID
+    expectedPrice: int = Field(strict=True, gt=0)
 
 
 class Readiness(BaseModel):
@@ -100,14 +107,21 @@ def create_router(database_url, auth, bot_username, secure_cookie):
                             user_id: int = Depends(user), service: Game = Depends(game)):
         return service.team.replace(user_id, slot, body.cardId, body.expectedVersion)
 
+    @router.get("/packs")
+    def packs(user_id: int = Depends(user), service: Game = Depends(game)):
+        return service.packs.catalogue(user_id)
+
+    @router.post("/packs/open")
+    def open_pack(body: PackOpening, user_id: int = Depends(user), service: Game = Depends(game)):
+        return service.packs.open(user_id, body.offerId, body.operationId, body.expectedPrice)
+
     @router.get("/tactics")
     def tactics(user_id: int = Depends(user), service: Game = Depends(game)):
         return service.tactics(user_id)
 
     @router.put("/tactics")
     def save_tactic(body: Tactic, user_id: int = Depends(user), service: Game = Depends(game)):
-        service.save_tactic(user_id, body.map, body.side, body.preset)
-        return body
+        return service.save_tactic(user_id, body.map, body.side, body.preset, body.approach)
 
     @router.post("/lobbies")
     def create_lobby(body: LobbyOptions | None = None, user_id: int = Depends(user), service: Game = Depends(game)):

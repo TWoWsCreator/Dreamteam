@@ -6,7 +6,7 @@ from ..domain.bo3 import (
     selected_maps, series_score, veto_turn,
 )
 from ..domain.errors import GameError
-from ..domain.rules import DEFAULT_PRESET
+from ..domain.rules import map_tactics, tactic_fields
 from ..domain.simulation import simulate_map
 
 
@@ -22,10 +22,8 @@ class Bo3Service:
         for member in members:
             player_id = member["telegram_id"]
             seat = self.seat(host_id, player_id)
-            tactics = {map_name: {"T": DEFAULT_PRESET, "CT": DEFAULT_PRESET} for map_name in MAP_POOL}
-            for selection in self.players.list_tactics(player_id):
-                if selection["map"] in tactics:
-                    tactics[selection["map"]][selection["side"]] = selection["preset"]
+            selections = self.players.list_tactics(player_id)
+            tactics = {map_name: map_tactics(selections, map_name) for map_name in MAP_POOL}
             snapshot[seat] = {"team": self.team.lineup(player_id), "tactics": tactics}
         self.repo.save_snapshot(series_id, RULES_VERSION, snapshot)
 
@@ -53,7 +51,7 @@ class Bo3Service:
                 "number": active["number"],
                 "map": active["map"],
                 "side": side,
-                "preset": series["snapshot"][seat]["tactics"][active["map"]][side],
+                **tactic_fields(series["snapshot"][seat]["tactics"][active["map"]][side]),
                 "readiness": [
                     {"seat": "host", "ready": active["hostReady"]},
                     {"seat": "guest", "ready": active["guestReady"]},

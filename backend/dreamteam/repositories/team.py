@@ -18,6 +18,14 @@ class TeamRepository:
             (user_id,),
         )
 
+    def grant_card(self, user_id, template_code, power):
+        row = self.db.execute(
+            """INSERT INTO owned_cards (telegram_id, template_code, power) VALUES (%s, %s, %s)
+               ON CONFLICT (telegram_id, template_code) DO NOTHING RETURNING id::text""",
+            (user_id, template_code, power),
+        ).fetchone()
+        return row["id"] if row else None
+
     def lineup(self, user_id):
         return self.db.execute(
             """SELECT slot.slot, card.id::text AS "cardId", template.role, template.name,

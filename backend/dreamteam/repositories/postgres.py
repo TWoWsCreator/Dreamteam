@@ -1,5 +1,7 @@
 from uuid import uuid4
 
+from ..domain.rules import DEFAULT_APPROACH
+
 
 class PostgresRepository:
     def __init__(self, connection):
@@ -26,17 +28,23 @@ class PostgresRepository:
         ).fetchone()
 
     def list_tactics(self, user_id):
-        return self.db.execute(
-            "SELECT map, side, preset FROM tactics WHERE telegram_id = %s ORDER BY map, side",
+        rows = self.db.execute(
+            "SELECT map, side, preset, approach FROM tactics WHERE telegram_id = %s ORDER BY map, side",
             (user_id,),
         ).fetchall()
+        for row in rows:
+            if row["approach"] == DEFAULT_APPROACH:
+                del row["approach"]
+        return rows
 
-    def save_tactic(self, user_id, map_name, side, preset):
-        self.db.execute(
-            """INSERT INTO tactics (telegram_id, map, side, preset) VALUES (%s, %s, %s, %s)
-               ON CONFLICT (telegram_id, map, side) DO UPDATE SET preset = EXCLUDED.preset""",
-            (user_id, map_name, side, preset),
-        )
+    def save_tactic(self, user_id, map_name, side, preset, approach):
+        return self.db.execute(
+            """INSERT INTO tactics (telegram_id, map, side, preset, approach) VALUES (%s, %s, %s, %s, %s)
+               ON CONFLICT (telegram_id, map, side) DO UPDATE SET preset = EXCLUDED.preset,
+                   approach = COALESCE(%s, tactics.approach)
+               RETURNING map, side, preset, approach""",
+            (user_id, map_name, side, preset, approach or DEFAULT_APPROACH, approach),
+        ).fetchone()
 
     def active_lobby(self, user_id):
         return self.db.execute(

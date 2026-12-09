@@ -3,13 +3,15 @@ import './packs.css'
 
 const number = new Intl.NumberFormat('ru-RU')
 
-export function Packs({ offer, balances, onOpen, onCollection }) {
+export function Packs({ offer, balances, lastResult, onOpen, onCollection }) {
   const [command, setCommand] = useState(null)
   const [result, setResult] = useState(null)
+  const [dismissed, setDismissed] = useState(false)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const inFlight = useRef(false)
-  const shownBalances = result ? result.balances : balances
+  const outcome = dismissed ? null : result ?? lastResult
+  const shownBalances = balances ?? outcome?.balances
   const missing = offer && balances ? Math.max(0, offer.price - balances.coins) : 0
 
   async function openPack() {
@@ -20,9 +22,11 @@ export function Packs({ offer, balances, onOpen, onCollection }) {
     try {
       const next = await onOpen(command)
       setResult(next)
+      setDismissed(false)
       setCommand(null)
     } catch (failure) {
       setError(failure.message || 'Не удалось получить результат. Повтори запрос.')
+      if (failure.status >= 400 && failure.status < 500) setCommand(null)
     } finally {
       inFlight.current = false
       setPending(false)
@@ -30,7 +34,8 @@ export function Packs({ offer, balances, onOpen, onCollection }) {
   }
 
   function confirmOffer() {
-    setCommand({ offerId: offer.id, operationId: globalThis.crypto.randomUUID() })
+    setError('')
+    setCommand({ offerId: offer.id, operationId: globalThis.crypto.randomUUID(), expectedPrice: offer.price })
   }
 
   return <section className="view packs">
@@ -39,23 +44,24 @@ export function Packs({ offer, balances, onOpen, onCollection }) {
       <div><dt>Монеты</dt><dd>{number.format(shownBalances.coins)}</dd></div>
       <div><dt>Токены</dt><dd>{number.format(shownBalances.tokens)}</dd></div>
     </dl>}
-    {result ? <section className="panel packs-panel" aria-labelledby="pack-result">
+    {error && <p role="alert" className="alert">{error}</p>}
+    {outcome ? <section className="panel packs-panel" aria-labelledby="pack-result">
       <h2 id="pack-result">Результат открытия</h2>
-      {result.kind === 'card' ? <>
+      {outcome.kind === 'card' ? <>
         <p className="packs-outcome">Новая карта</p>
-        <h3>{result.card.name}</h3>
+        <h3>{outcome.card.name}</h3>
         <dl className="packs-balances">
-          <div><dt>Роль</dt><dd>{result.card.role}</dd></div>
-          <div><dt>Редкость</dt><dd>{result.card.rarity || 'Не указана'}</dd></div>
-          <div><dt>Сила</dt><dd>{result.card.power}</dd></div>
+          <div><dt>Роль</dt><dd>{outcome.card.role}</dd></div>
+          <div><dt>Редкость</dt><dd>{outcome.card.rarity || 'Не указана'}</dd></div>
+          <div><dt>Сила</dt><dd>{outcome.card.power}</dd></div>
         </dl>
       </> : <>
         <p className="packs-outcome">Дубль карточки</p>
-        <p>Начислено {number.format(result.tokens)} токенов.</p>
+        <p>Начислено {number.format(outcome.tokens)} токенов.</p>
       </>}
       <div className="actions">
         <button className="primary" type="button" onClick={onCollection}>К коллекции</button>
-        <button type="button" onClick={() => setResult(null)}>Вернуться к паку</button>
+        <button type="button" onClick={() => setDismissed(true)}>Вернуться к паку</button>
       </div>
     </section> : offer === undefined || (offer && !balances) ? <p role="status">Загружаем условия…</p>
       : !offer ? <p className="panel">Пак сейчас недоступен.</p>
@@ -70,7 +76,6 @@ export function Packs({ offer, balances, onOpen, onCollection }) {
           <p className="muted">За повтор карточки начисляется {number.format(offer.duplicateTokens)} токенов.</p>
           {missing > 0 && <p role="status">Не хватает {number.format(missing)} монет.</p>}
           {command ? <>
-            {error && <p role="alert" className="alert">{error}</p>}
             <div className="actions">
               <button className="primary" type="button" onClick={openPack} disabled={pending || (!error && missing > 0)}>
                 {pending ? 'Открываем…' : error ? 'Повторить запрос' : 'Подтвердить открытие'}

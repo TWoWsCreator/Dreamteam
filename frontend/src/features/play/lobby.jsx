@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../../shared/api'
 import { browserInviteBase, getInviteUrl } from '../../shared/telegram'
-import { presetName } from '../tactics/tactics'
+import { approachName, presetName } from '../tactics/tactics'
 import { MatchResult } from './result'
 import { LiveSeries } from '../series/live-series'
 
@@ -208,6 +208,7 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
         <div><dt>Карта</dt><dd>Mirage</dd></div>
         <div><dt>Твоя сторона</dt><dd>{lobby.preparation.side}</dd></div>
         <div><dt>Тактика</dt><dd>{presetName(lobby.preparation.preset)}</dd></div>
+        {lobby.preparation.approach && <div><dt>План</dt><dd>{approachName(lobby.preparation.approach)}</dd></div>}
       </dl>}
       {closed ? <button type="button" className="primary" onClick={leave}>К игре с другом</button> : <>
         {inviteUrl && <div className="invite">

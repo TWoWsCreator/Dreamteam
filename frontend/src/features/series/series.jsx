@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import { RoundLog } from '../play/round-log'
-import { presetName } from '../tactics/tactics'
+import { approachName, presetName } from '../tactics/tactics'
 
 const helpText = {
   veto: 'На своём ходе выбери карту и подтверди действие. История показывает, кто выбрал или исключил карту.',
@@ -47,7 +47,7 @@ function SeriesScore({ names, score }) {
 }
 
 export function SeriesPreparation({
-  map, number, side, preset, names, score, seat, readiness, onReady, pending = false, playedMaps = [],
+  map, number, side, preset, approach, names, score, seat, readiness, onReady, pending = false, playedMaps = [],
 }) {
   const confirmed = readiness.some((player) => player.seat === seat && player.ready)
   return <>
@@ -59,6 +59,7 @@ export function SeriesPreparation({
         <div><dt>Карта</dt><dd>{map.name}</dd></div>
         <div><dt>Твоя сторона</dt><dd>{side}</dd></div>
         <div><dt>Твоя тактика</dt><dd>{presetName(preset)}</dd></div>
+        {approach && <div><dt>Дополнительный план</dt><dd>{approachName(approach)}</dd></div>}
       </dl>
       <ul className="participants" aria-label="Готовность участников">
         {readiness.map(({ seat, ready }) => <li key={seat}>

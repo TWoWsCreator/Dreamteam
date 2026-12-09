@@ -11,6 +11,26 @@ const presets = [
   ['hold', 'Выжидание', 'Команда удерживает позиции и ждёт действия соперника.'],
 ]
 
+const approaches = [
+  ['standard', 'Без дополнений'],
+  ['control', 'Контроль ключевой зоны'],
+  ['flank', 'Обход'],
+  ['stack', 'Засада'],
+]
+const mapTips = {
+  ancient: 'На Ancient усиливается контроль попыток выхода через центр.',
+  anubis: 'На Anubis усиливаются обходы и смена направления.',
+  dust2: 'На Dust II усиливается контроль дальних направлений.',
+  inferno: 'На Inferno усиливается засада на узких проходах.',
+  mirage: 'На Mirage усиливается контроль середины карты.',
+  nuke: 'На Nuke усиливается засада на переходах между этажами.',
+  train: 'На Train усиливается обход между линиями вагонов.',
+}
+
+export function approachName(value) {
+  return approaches.find(([id]) => id === value)?.[1] ?? approaches[0][1]
+}
+
 export function presetName(value) {
   return presets.find(([id]) => id === value)?.[1] ?? value
 }
@@ -33,7 +53,7 @@ export function Tactics() {
     const controller = new AbortController()
     setError('')
     api('/tactics', { signal: controller.signal }).then((values) => {
-      setSaved(Object.fromEntries(values.map(({ map, side, preset }) => [`${map}:${side}`, preset])))
+      setSaved(Object.fromEntries(values.map(({ map, side, preset, approach }) => [`${map}:${side}`, { preset, approach: approach ?? 'standard' }])))
     }).catch((failure) => {
       if (!controller.signal.aborted) setError(failure.message)
     })
@@ -41,7 +61,12 @@ export function Tactics() {
   }, [retry])
 
   const key = `${map}:${side}`
-  const preset = drafts[key] ?? saved?.[key] ?? 'balanced'
+  const selection = { preset: 'balanced', approach: 'standard', ...saved?.[key], ...drafts[key] }
+
+  function changeTactic(update) {
+    setDrafts((previous) => ({ ...previous, [key]: { ...previous[key], ...update } }))
+    setNotice('')
+  }
 
   async function save(event) {
     event.preventDefault()
@@ -49,8 +74,8 @@ export function Tactics() {
     setError('')
     setNotice('')
     try {
-      await api('/tactics', { method: 'PUT', body: { map, side, preset } })
-      setSaved((previous) => ({ ...previous, [key]: preset }))
+      const next = await api('/tactics', { method: 'PUT', body: { map, side, ...selection } })
+      setSaved((previous) => ({ ...previous, [key]: next }))
       setNotice('Тактика сохранена')
     } catch (failure) {
       setError(failure.message)
@@ -84,12 +109,24 @@ export function Tactics() {
           <legend>Пресет</legend>
           <div className="preset-list">
             {presets.map(([value, title, description]) => <label className="preset" key={value}>
-              <input type="radio" name="preset" value={value} checked={preset === value}
-                onChange={() => { setDrafts((previous) => ({ ...previous, [key]: value })); setNotice('') }} />
+              <input type="radio" name="preset" value={value} checked={selection.preset === value}
+                onChange={() => changeTactic({ preset: value })} />
               <span><strong>{title}</strong><small>{description}</small></span>
             </label>)}
           </div>
         </fieldset>
+        <label className="field">
+          Дополнительный план
+          <select value={selection.approach} disabled={saving} onChange={(event) => changeTactic({ approach: event.target.value })}>
+            {approaches.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <p className="muted">{mapTips[map]}</p>
+        <details>
+          <summary>Как планы влияют на раунд</summary>
+          <p>Контроль зоны сдерживает обход, обход раскрывает засаду, засада ловит игроков при попытке контроля.</p>
+          <p>Контроль сочетается с «Балансом», обход — с «Быстрым темпом», засада — с «Выжиданием». Шанс победы в раунде остаётся в пределах 40–60%.</p>
+        </details>
         <div className="actions">
           <button className="primary" type="submit" disabled={saving}>{saving ? 'Сохраняем…' : 'Сохранить тактику'}</button>
           {notice && <span role="status">{notice}</span>}

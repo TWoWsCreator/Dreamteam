@@ -51,7 +51,7 @@ def test_veto_access_validation_and_retries(player, database):
         "number": 1, "seat": "host", "action": "ban", "mapIds": state["veto"]["mapPool"],
     }
     assert len(state["veto"]["mapPool"]) == 7
-    assert state["rulesVersion"] == "bo3-v1"
+    assert state["rulesVersion"] == "bo3-v2"
     assert "snapshot" not in state
     assert stranger.get(series).status_code == 404
     assert move(stranger, series, 1, "mirage").status_code == 404
@@ -86,12 +86,13 @@ def test_veto_access_validation_and_retries(player, database):
 @pytest.mark.parametrize("split", [False, True])
 def test_bo3_freezes_tactics_finishes_once_and_recovers(player, database, monkeypatch, split):
     host, guest = player(1, "Host"), player(2, "Guest")
-    tactics = {"map": "nuke", "side": "T", "preset": "fast"}
+    tactics = {"map": "nuke", "side": "T", "preset": "fast", "approach": "flank"}
     assert host.put("/api/tactics", json=tactics).status_code == 200
     lobby, series = create_bo3(host, guest)
-    assert host.put("/api/tactics", json={**tactics, "preset": "hold"}).status_code == 200
+    assert host.put("/api/tactics", json={**tactics, "preset": "hold", "approach": "stack"}).status_code == 200
     complete_veto(host, guest, series)
     assert host.get(series).json()["preparation"]["preset"] == "fast"
+    assert host.get(series).json()["preparation"]["approach"] == "flank"
     assert guest.get(series).json()["preparation"]["side"] == "CT"
     assert confirm(host, series, 2).status_code == 409
     assert confirm(host, series, 1).json()["score"] == {"host": 0, "guest": 0}
@@ -113,6 +114,7 @@ def test_bo3_freezes_tactics_finishes_once_and_recovers(player, database, monkey
     after_first = confirm(host, series, 1).json()
     first_map = after_first["maps"][0]["result"]
     assert first_map["rounds"][0]["hostPreset"] == "fast"
+    assert first_map["rounds"][0]["hostApproach"] == "flank"
     assert first_map["rounds"][12]["hostSide"] == "CT"
     assert guest.delete(lobby).status_code == 409
     assert after_first["preparation"]["number"] == 2
