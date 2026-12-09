@@ -12,6 +12,8 @@ if (preview === 'series') {
   import('./features/series/preview').then(({ SeriesPreview }) => root.render(<SeriesPreview />))
 } else if (preview === 'collection') {
   import('./features/team/preview').then(({ CollectionPreview }) => root.render(<CollectionPreview />))
+} else if (preview === 'packs') {
+  import('./features/packs/preview').then(({ PacksPreview }) => root.render(<PacksPreview />))
 } else {
   root.render(<App initialScreen={query.get('section') === 'team' ? 'team' : 'home'} />)
 }
