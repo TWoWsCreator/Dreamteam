@@ -1,6 +1,8 @@
 import React from 'react'
 import { approachName, presetName } from '../tactics/tactics'
 
+const percent = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
+
 export function RoundLog({ rounds, names }) {
   return <details className="round-log">
     <summary>Раунды</summary>
@@ -10,7 +12,7 @@ export function RoundLog({ rounds, names }) {
         <small>{round.hostSide} · {presetName(round.hostPreset)} / {round.guestSide} · {presetName(round.guestPreset)}</small>
         {round.hostChance !== undefined && <small>
           {approachName(round.hostApproach)} / {approachName(round.guestApproach)}
-          {' · '}{names.host} {round.hostChance}% / {names.guest} {100 - round.hostChance}%
+          {' · '}{names.host} {percent.format(round.hostChance)}% / {names.guest} {percent.format(100 - round.hostChance)}%
         </small>}
       </li>)}
     </ol>

@@ -1,0 +1,11 @@
+.upgrade h2 { margin: 0; }
+.upgrade h2 + p { margin: .25rem 0 1rem; }
+.upgrade-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .75rem;
+  margin: 1rem 0;
+}
+.upgrade-values div { padding: .65rem; border: 1px solid var(--line); border-radius: 12px; }
+.upgrade-values dt { color: var(--muted); font-size: .9rem; }
+.upgrade-values dd { margin: .25rem 0 0; font-size: 1.2rem; font-weight: 750; }

@@ -72,7 +72,7 @@ export function CardDialog({ card, squad, squadVersion, onClose, onReplace }) {
           <CardDetails card={current} />
         </section>
         <section className="panel" aria-label="Кандидат">
-          <p className="muted">Кандидат</p>
+          <p className="muted">Карточка для замены</p>
           <strong>{card.name}</strong>
           <CardDetails card={card} />
         </section>
@@ -85,6 +85,9 @@ export function CardDialog({ card, squad, squadVersion, onClose, onReplace }) {
       </div>}
       {mode === 'compare' && onReplace && !canReplace && <p className="muted">
         {squad.some((member) => member.cardId === card.cardId) ? 'Карточка уже в пятёрке.' : 'Роль карточки не подходит для слота.'}
+      </p>}
+      {mode === 'confirm' && current && <p>
+        В пятёрке: <strong>{current.name}</strong> → <strong>{card.name}</strong>.
       </p>}
       {mode === 'confirm' && <div className="actions">
         <button type="button" className="primary" disabled={pending}
