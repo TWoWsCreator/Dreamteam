@@ -6,6 +6,7 @@ from ..domain.simulation import MIRAGE, simulate_mirage
 from .bo3 import Bo3Service
 from .packs import PackService
 from .team import TeamService
+from .upgrades import UpgradeService
 
 
 class Game:
@@ -16,6 +17,7 @@ class Game:
         self.bo3 = Bo3Service(unit)
         self.team = TeamService(unit)
         self.packs = PackService(unit)
+        self.upgrades = UpgradeService(unit)
 
     def health(self):
         self.players.health()

@@ -41,7 +41,7 @@ def simulate_mirage(host_tactics, guest_tactics, sample):
     return simulate_map(MIRAGE, "T", host_tactics, guest_tactics, sample)
 
 
-def simulate_map(map_name, starting_side, host_tactics, guest_tactics, sample):
+def simulate_map(map_name, starting_side, host_tactics, guest_tactics, sample, strength_bonus=None):
     rounds = []
     score = {"host": 0, "guest": 0}
     opposite_side = {"T": "CT", "CT": "T"}
@@ -53,6 +53,8 @@ def simulate_map(map_name, starting_side, host_tactics, guest_tactics, sample):
         host = tactic_fields(host_tactics[host_side])
         guest = tactic_fields(guest_tactics[guest_side])
         chance = map_chance(map_name, host, guest)
+        if strength_bonus is not None:
+            chance = min(60, max(40, round(chance * 100) + strength_bonus)) / 100
         winner = "host" if sample() < chance else "guest"
         score[winner] += 1
         round_state = {
@@ -63,8 +65,10 @@ def simulate_map(map_name, starting_side, host_tactics, guest_tactics, sample):
             "guestPreset": guest["preset"],
             "winner": winner,
         }
-        if host["approach"] != DEFAULT_APPROACH or guest["approach"] != DEFAULT_APPROACH:
+        if strength_bonus is not None:
+            round_state["hostStrengthBonus"] = strength_bonus
+        if strength_bonus is not None or host["approach"] != DEFAULT_APPROACH or guest["approach"] != DEFAULT_APPROACH:
             round_state.update(hostApproach=host["approach"], guestApproach=guest["approach"],
-                               hostChance=round(chance * 100))
+                               hostChance=round(chance * 100, 1))
         rounds.append(round_state)
     return {"map": map_name, "score": score, "winner": rounds[-1]["winner"], "rounds": rounds}

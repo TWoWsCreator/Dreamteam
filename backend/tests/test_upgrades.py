@@ -1,0 +1,123 @@
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
+from uuid import uuid4
+
+import psycopg
+import pytest
+
+from dreamteam.repositories.upgrades import UpgradeRepository
+from dreamteam.services import bo3, packs
+from test_bo3 import complete_veto, confirm, create_bo3
+from test_packs import AlwaysRadar, open_pack
+
+
+def upgrade_path(card):
+    return f"/api/team/cards/{card['cardId']}/upgrade"
+
+
+def command(power=50):
+    return {"operationId": str(uuid4()), "expectedPower": power, "expectedCost": 20}
+
+
+def get_duplicate(client, monkeypatch):
+    monkeypatch.setattr(packs, "SystemRandom", AlwaysRadar)
+    assert open_pack(client).json()["kind"] == "card"
+    assert open_pack(client).json()["tokens"] == 20
+
+
+def test_upgrade_checks_permissions_conditions_and_replays(player, client_factory, database, monkeypatch):
+    host, guest = player(100, "Host"), player(200, "Guest")
+    card, other, *_ = host.get("/api/team").json()["team"]
+    endpoint = upgrade_path(card)
+    request = command()
+    assert client_factory().get(endpoint).status_code == 401
+    assert guest.get(endpoint).status_code == guest.post(endpoint, json=request).status_code == 404
+
+    quote = host.get(endpoint).json()
+    assert quote["terms"] == {"cost": 20, "powerBefore": 50, "powerAfter": 60, "cap": 60}
+    assert quote["unavailableReason"] == "Недостаточно токенов"
+    assert host.post(endpoint, json=request).status_code == 409
+
+    get_duplicate(host, monkeypatch)
+    assert host.get(endpoint).json()["unavailableReason"] is None
+    assert host.post(endpoint, json={**request, "expectedCost": 19}).status_code == 409
+    version = host.get("/api/team").json()["squadVersion"]
+    response = host.post(endpoint, json=request)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["powerBefore"] == 50
+    assert result["card"] == {key: value for key, value in {**card, "power": 60}.items() if key != "slot"}
+    assert result["balances"] == {"coins": 0, "tokens": 0}
+    assert host.post(upgrade_path(other), json=request).status_code == 409
+    assert host.post(endpoint, json=command(power=60)).status_code == 409
+    reunited = player(100, "Host")
+    assert reunited.get(endpoint).json()["unavailableReason"] == "У этой карточки максимальная сила"
+    assert reunited.post(endpoint, json=request).json() == result
+    team = reunited.get("/api/team").json()
+    assert team["squadVersion"] == version + 1
+    assert team["team"][0]["power"] == team["collection"][0]["power"] == 60
+    with psycopg.connect(database) as db:
+        assert db.execute("SELECT coins_delta, tokens_delta FROM wallet_entries WHERE kind = 'upgrade'").fetchall() == [
+            (0, -20),
+        ]
+
+
+def test_concurrent_upgrades_compete_for_one_balance(player, monkeypatch):
+    first, second = player(100, "Host"), player(100, "Host")
+    card, other, *_ = first.get("/api/team").json()["team"]
+    get_duplicate(first, monkeypatch)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(first.post, upgrade_path(card), json=command())
+        b = pool.submit(second.post, upgrade_path(other), json=command())
+        assert sorted([a.result().status_code, b.result().status_code]) == [200, 409]
+    assert first.get("/api/packs").json()["balances"] == {"coins": 0, "tokens": 0}
+    assert sorted(row["power"] for row in first.get("/api/team").json()["team"]) == [50, 50, 50, 50, 60]
+
+
+def test_upgrade_rolls_back_power_and_tokens_when_saving_fails(player, monkeypatch):
+    host = player(100, "Host")
+    get_duplicate(host, monkeypatch)
+    card = host.get("/api/team").json()["team"][0]
+    endpoint = upgrade_path(card)
+    before = host.get(endpoint).json()
+    request = command()
+
+    def fail(*args):
+        raise RuntimeError("Проверка отката")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(UpgradeRepository, "save", fail)
+        with pytest.raises(RuntimeError, match="Проверка отката"):
+            host.post(endpoint, json=request)
+
+    assert host.get(endpoint).json() == before
+    assert host.post(endpoint, json=request).status_code == 200
+
+
+@pytest.mark.parametrize("old_version", [None, "bo3-v2"])
+def test_bo3_uses_the_captured_strength_and_keeps_old_rules(player, database, monkeypatch, old_version):
+    host, guest = player(100, "Host"), player(200, "Guest")
+    get_duplicate(host, monkeypatch)
+    monkeypatch.setattr(bo3, "Random", lambda: SimpleNamespace(random=lambda: 0))
+    _, series = create_bo3(host, guest)
+    if old_version:
+        with psycopg.connect(database) as db:
+            db.execute("UPDATE series SET rules_version = %s WHERE id = %s", (old_version, series.rsplit("/", 1)[-1]))
+    card = host.get("/api/team").json()["team"][0]
+    assert host.post(upgrade_path(card), json=command()).status_code == 200
+    complete_veto(host, guest, series)
+    for number in (1, 2):
+        assert confirm(host, series, number).status_code == 200
+        played = confirm(guest, series, number).json()["maps"][number - 1]["result"]
+        for round_state in played["rounds"]:
+            if old_version:
+                assert "hostChance" not in round_state
+            else:
+                assert round_state["hostChance"] == 50
+
+    _, next_series = create_bo3(host, guest)
+    complete_veto(host, guest, next_series)
+    assert confirm(host, next_series, 1).status_code == 200
+    rounds = confirm(guest, next_series, 1).json()["maps"][0]["result"]["rounds"]
+    assert {round_state["hostSide"] for round_state in rounds} == {"T", "CT"}
+    assert {round_state["hostChance"] for round_state in rounds} == {52}
