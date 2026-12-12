@@ -72,3 +72,16 @@ def test_advanced_plans_change_with_sides():
     assert result["rounds"][0]["hostChance"] == 59
     assert result["rounds"][12]["hostApproach"] == "flank"
     assert result["rounds"][12]["hostChance"] == 57
+
+
+@pytest.mark.parametrize(("host", "guest", "bonus", "expected"), [
+    ("fast", "balanced", 2, 47),
+    ("balanced", "balanced", -1.8, 48.2),
+    ({"preset": "balanced", "approach": "control"}, "fast", 5, 60),
+    ("fast", {"preset": "balanced", "approach": "control"}, -5, 40),
+])
+def test_strength_adjusts_tactical_probability_within_limits(host, guest, bonus, expected):
+    from dreamteam.domain.simulation import simulate_map
+
+    result = simulate_map("mirage", "T", {"T": host, "CT": host}, {"CT": guest, "T": guest}, lambda: 0, bonus)
+    assert {round_state["hostChance"] for round_state in result["rounds"]} == {expected}

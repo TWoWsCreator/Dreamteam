@@ -51,7 +51,7 @@ def test_veto_access_validation_and_retries(player, database):
         "number": 1, "seat": "host", "action": "ban", "mapIds": state["veto"]["mapPool"],
     }
     assert len(state["veto"]["mapPool"]) == 7
-    assert state["rulesVersion"] == "bo3-v2"
+    assert state["rulesVersion"] == "bo3-v3"
     assert "snapshot" not in state
     assert stranger.get(series).status_code == 404
     assert move(stranger, series, 1, "mirage").status_code == 404
@@ -97,9 +97,9 @@ def test_bo3_freezes_tactics_finishes_once_and_recovers(player, database, monkey
     assert confirm(host, series, 2).status_code == 409
     assert confirm(host, series, 1).json()["score"] == {"host": 0, "guest": 0}
 
-    def fixed_result(map_name, side, host_tactics, guest_tactics, _sample):
+    def fixed_result(map_name, side, host_tactics, guest_tactics, _sample, strength_bonus=None):
         value = 0.99 if split and map_name == "anubis" else 0
-        return simulate_map(map_name, side, host_tactics, guest_tactics, lambda: value)
+        return simulate_map(map_name, side, host_tactics, guest_tactics, lambda: value, strength_bonus)
 
     monkeypatch.setattr(bo3, "simulate_map", fixed_result)
     new_app = create_app(database, TEST_TOKEN, "dreamteam_test_bot", False)

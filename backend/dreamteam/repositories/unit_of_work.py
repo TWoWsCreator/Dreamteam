@@ -3,6 +3,7 @@ from .packs import PackRepository
 from .postgres import PostgresRepository
 from .series import SeriesRepository
 from .team import TeamRepository
+from .upgrades import UpgradeRepository
 
 
 class UnitOfWork:
@@ -11,6 +12,7 @@ class UnitOfWork:
         self.players = PostgresRepository(connection)
         self.team = TeamRepository(connection)
         self.packs = PackRepository(connection)
+        self.upgrades = UpgradeRepository(connection)
         self.series = SeriesRepository(connection)
         self.bo3 = Bo3Repository(connection)
 

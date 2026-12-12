@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 from random import Random
+from statistics import mean
 
 from ..domain.bo3 import (
     MAP_POOL, OTHER_SIDE, RULES_VERSION, available_maps, current_map,
@@ -121,11 +122,18 @@ class Bo3Service:
 
     def play_map(self, lobby_id, series, active, maps):
         map_name = active["map"]
-        tactics = series["snapshot"]
-        result = simulate_map(
+        snapshot = series["snapshot"]
+        args = (
             map_name, active["hostSide"],
-            tactics["host"]["tactics"][map_name], tactics["guest"]["tactics"][map_name], Random().random,
+            snapshot["host"]["tactics"][map_name], snapshot["guest"]["tactics"][map_name], Random().random,
         )
+        if series["rules_version"] == RULES_VERSION:
+            host_power = mean(card["power"] for card in snapshot["host"]["team"])
+            guest_power = mean(card["power"] for card in snapshot["guest"]["team"])
+            strength_bonus = min(5, max(-5, round(host_power - guest_power, 1)))
+            result = simulate_map(*args, strength_bonus)
+        else:
+            result = simulate_map(*args)
         self.repo.finish_map(series["id"], active["number"], result)
         active["result"] = result
         score = series_score(maps)

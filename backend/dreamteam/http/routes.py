@@ -42,6 +42,12 @@ class PackOpening(BaseModel):
     expectedPrice: int = Field(strict=True, gt=0)
 
 
+class CardUpgrade(BaseModel):
+    operationId: UUID
+    expectedPower: int = Field(strict=True, ge=0)
+    expectedCost: int = Field(strict=True, gt=0)
+
+
 class Readiness(BaseModel):
     ready: StrictBool
 
@@ -106,6 +112,14 @@ def create_router(database_url, auth, bot_username, secure_cookie):
     def replace_team_player(slot: Annotated[int, Path(ge=1, le=5)], body: TeamReplacement,
                             user_id: int = Depends(user), service: Game = Depends(game)):
         return service.team.replace(user_id, slot, body.cardId, body.expectedVersion)
+
+    @router.get("/team/cards/{card_id}/upgrade")
+    def upgrade_quote(card_id: UUID, user_id: int = Depends(user), service: Game = Depends(game)):
+        return service.upgrades.quote(user_id, card_id)
+
+    @router.post("/team/cards/{card_id}/upgrade")
+    def upgrade_card(card_id: UUID, body: CardUpgrade, user_id: int = Depends(user), service: Game = Depends(game)):
+        return service.upgrades.upgrade(user_id, card_id, body.operationId, body.expectedPower, body.expectedCost)
 
     @router.get("/packs")
     def packs(user_id: int = Depends(user), service: Game = Depends(game)):
