@@ -30,3 +30,14 @@
 }
 .packs-outcome { color: var(--accent); font-weight: 750; }
 .packs-preview-control { max-width: 22rem; margin-top: 1rem; }
+
+.packs-reveal { animation: packs-reveal 700ms ease-out; }
+@keyframes packs-reveal {
+  from { opacity: .65; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .packs-reveal { animation: packs-reveal 1ms; }
+  .packs-skip { display: none; }
+}

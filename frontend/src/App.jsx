@@ -5,6 +5,7 @@ import { Lobby } from './features/play/lobby'
 import { Packs } from './features/packs/packs'
 import { Tactics } from './features/tactics/tactics'
 import { Team } from './features/team/team'
+import { ConnectedUpgrade } from './features/upgrade/connected'
 
 const menu = [
   ['home', 'Главная', 'home'],
@@ -78,6 +79,23 @@ function rememberLobby(id, invite) {
   } catch {}
 }
 
+const upgradeKey = 'dreamteam.card-upgrade'
+
+function savedUpgrade() {
+  try {
+    return JSON.parse(window.sessionStorage.getItem(upgradeKey))
+  } catch {
+    return null
+  }
+}
+
+function rememberUpgrade(selection) {
+  try {
+    if (selection) window.sessionStorage.setItem(upgradeKey, JSON.stringify(selection))
+    else window.sessionStorage.removeItem(upgradeKey)
+  } catch {}
+}
+
 function withTeamSnapshot(profile, snapshot) {
   if (!profile || snapshot.squadVersion < (profile.squadVersion ?? 0)) return profile
   return { ...profile, ...snapshot }
@@ -86,6 +104,8 @@ function withTeamSnapshot(profile, snapshot) {
 export function App({ initialScreen = 'home' }) {
   const [profile, setProfile] = useState(null)
   const [screen, setScreen] = useState(initialScreen)
+  const [upgrade, setUpgrade] = useState(savedUpgrade)
+  const [upgradeHint, setUpgradeHint] = useState(false)
   const [tacticsOpened, setTacticsOpened] = useState(false)
   const [lobby, setLobby] = useState(null)
   const [lobbyId, setLobbyId] = useState(null)
@@ -138,7 +158,12 @@ export function App({ initialScreen = 'home' }) {
       setProfile(account)
       setLobby(room)
       setLobbyId(id)
+      const saved = savedUpgrade()
       if (id || invite) setScreen('play')
+      else if (account.collection?.some((card) => card.cardId === saved?.cardId)) {
+        setUpgrade(saved)
+        setScreen('upgrade')
+      }
     }
     boot()
     return () => controller.abort()
@@ -160,12 +185,18 @@ export function App({ initialScreen = 'home' }) {
   useEffect(() => {
     const back = window.Telegram?.WebApp?.BackButton
     if (!back) return undefined
-    const home = () => setScreen('home')
+    const goBack = () => {
+      if (screen === 'upgrade') {
+        rememberUpgrade(null)
+        setUpgrade(null)
+        setScreen(upgrade?.from ?? 'team')
+      } else setScreen('home')
+    }
     if (screen !== 'home') back.show()
     else back.hide()
-    back.onClick(home)
-    return () => back.offClick(home)
-  }, [screen])
+    back.onClick(goBack)
+    return () => back.offClick(goBack)
+  }, [screen, upgrade])
 
   const signedIn = Boolean(profile)
   useEffect(() => {
@@ -206,9 +237,22 @@ export function App({ initialScreen = 'home' }) {
     }
   }
 
-  function showCollection() {
+  function showCollection(forUpgrade = false) {
+    setUpgradeHint(forUpgrade)
     setCollectionVisit((previous) => previous + 1)
     navigate('team')
+  }
+
+  function showUpgrade(cardId) {
+    const selection = { cardId, from: screen }
+    rememberUpgrade(selection)
+    setUpgrade(selection)
+    navigate('upgrade')
+  }
+
+  function refreshAfterUpgrade() {
+    api('/team').then((snapshot) => setProfile((current) => withTeamSnapshot(current, snapshot))).catch(() => {})
+    setPacks(null)
   }
 
   async function replacePlayer({ slot, cardId, expectedVersion }) {
@@ -232,6 +276,10 @@ export function App({ initialScreen = 'home' }) {
 
   function navigate(next) {
     setInviteError('')
+    if (screen === 'upgrade' && next !== 'upgrade') {
+      rememberUpgrade(null)
+      setUpgrade(null)
+    }
     if (next === 'tactics') setTacticsOpened(true)
     setScreen(next)
   }
@@ -265,8 +313,11 @@ export function App({ initialScreen = 'home' }) {
           {teamError && <p className="alert" role="alert">{teamError}</p>}
           <Team key={collectionVisit} initialSection={collectionVisit ? 'collection' : 'lineup'}
             players={profile.team} collection={profile.collection} squadVersion={profile.squadVersion}
-            replacePlayer={profile.squadVersion === undefined ? undefined : replacePlayer} />
+            replacePlayer={profile.squadVersion === undefined ? undefined : replacePlayer}
+            openUpgrade={showUpgrade} showUpgradeHint={upgradeHint} />
         </div>
+        {screen === 'upgrade' && upgrade && <ConnectedUpgrade key={upgrade.cardId} cardId={upgrade.cardId}
+          onBack={() => navigate(upgrade.from ?? 'team')} onChanged={refreshAfterUpgrade} />}
         {screen === 'play' && <>
           {inviteError && <p className="alert" role="alert">{inviteError}</p>}
           <Lobby lobbyId={lobbyId} lobby={lobby} setLobby={setLobby} enter={setLobbyId}
@@ -279,7 +330,7 @@ export function App({ initialScreen = 'home' }) {
             <button type="button" onClick={() => setPacksAttempt((previous) => previous + 1)}>Повторить загрузку</button>
           </div>}
           <Packs offer={packs?.offer} balances={packs?.balances} lastResult={packs?.lastResult}
-            onOpen={openPack} onCollection={showCollection} />
+            onOpen={openPack} onCollection={() => showCollection()} onChooseUpgrade={() => showCollection(true)} />
         </div>
         {screen === 'profile' && <section className="view">
           <h1>Профиль</h1>

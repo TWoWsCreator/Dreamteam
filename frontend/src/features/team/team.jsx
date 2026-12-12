@@ -3,7 +3,8 @@ import { CardDialog } from './card-dialog'
 import { roles, roleDescription } from './roles'
 import './team.css'
 
-export function Team({ players, collection, squadVersion, replacePlayer, initialSection = 'lineup' }) {
+export function Team({ players, collection, squadVersion, replacePlayer, initialSection = 'lineup',
+  openUpgrade, showUpgradeHint }) {
   const [section, setSection] = useState(initialSection)
   const [role, setRole] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -59,6 +60,7 @@ export function Team({ players, collection, squadVersion, replacePlayer, initial
       </ul>
     </> : <>
       <h1>Коллекция игроков</h1>
+      {showUpgradeHint && <p className="lead">Открой свою карточку и нажми «Улучшить карточку».</p>}
       <div className="team-filters">
         <label className="field">
           Роль игрока
@@ -90,7 +92,11 @@ export function Team({ players, collection, squadVersion, replacePlayer, initial
     {notice && <p className="team-notice" role="status">{notice}</p>}
     <dialog ref={dialog} className="team-dialog" aria-labelledby="team-card-title" onClose={closeCard}>
       {selected && <CardDialog key={selected.cardId} card={selected} squad={squad} squadVersion={squadVersion}
-        onClose={() => dialog.current.close()} onReplace={replacePlayer && applyReplacement} />}
+        onClose={() => dialog.current.close()} onReplace={replacePlayer && applyReplacement}
+        onUpgrade={openUpgrade && (() => {
+          dialog.current.close()
+          openUpgrade(selected.cardId)
+        })} />}
     </dialog>
   </section>
 }

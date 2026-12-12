@@ -1,13 +1,14 @@
 import React, { useRef, useState } from 'react'
 import './upgrade.css'
 
-export function Upgrade({ quote, onUpgrade }) {
+export function Upgrade({ quote, onUpgrade, refreshing = false }) {
   const [command, setCommand] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const submitting = useRef(false)
-  const { card, terms, balances, unavailableReason } = quote
+  const { card, terms, balances, unavailableReason, lastUpgrade } = quote
+  const result = notice || (lastUpgrade && `Сила повышена до ${lastUpgrade.card.power}.`)
 
   function prepare() {
     setError('')
@@ -52,15 +53,15 @@ export function Upgrade({ quote, onUpgrade }) {
         <div><dt>Токены после покупки</dt><dd>{unavailableReason ? '—' : balances.tokens - terms.cost}</dd></div>
       </dl>
       {unavailableReason && <p className="muted">{unavailableReason}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {result && <p role="status">{result}</p>}
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="actions">
         {command ? <>
-          <button type="button" className="primary" onClick={confirm} disabled={pending}>
+          <button type="button" className="primary" onClick={confirm} disabled={pending || refreshing}>
             {pending ? 'Улучшаем…' : error ? 'Повторить запрос' : 'Подтвердить улучшение'}
           </button>
           {!error && <button type="button" disabled={pending} onClick={() => setCommand(null)}>Отмена</button>}
-        </> : <button type="button" className="primary" disabled={Boolean(unavailableReason)} onClick={prepare}>
+        </> : <button type="button" className="primary" disabled={refreshing || Boolean(unavailableReason)} onClick={prepare}>
           Улучшить
         </button>}
       </div>

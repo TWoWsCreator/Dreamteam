@@ -9,7 +9,7 @@ function CardDetails({ card }) {
   </dl>
 }
 
-export function CardDialog({ card, squad, squadVersion, onClose, onReplace }) {
+export function CardDialog({ card, squad, squadVersion, onClose, onReplace, onUpgrade }) {
   const [mode, setMode] = useState('details')
   const [slot, setSlot] = useState(squad.find((member) => member.role === card.role)?.slot ?? squad[0]?.slot)
   const [pending, setPending] = useState(false)
@@ -55,7 +55,10 @@ export function CardDialog({ card, squad, squadVersion, onClose, onReplace }) {
     {mode === 'details' ? <>
       <p>{roleDescription(card)}</p>
       <CardDetails card={card} />
-      {squad.length > 0 && <button type="button" onClick={() => setMode('compare')}>Сравнить с пятёркой</button>}
+      <div className="actions">
+        {squad.length > 0 && <button type="button" onClick={() => setMode('compare')}>Сравнить с пятёркой</button>}
+        {onUpgrade && <button type="button" onClick={onUpgrade}>Улучшить карточку</button>}
+      </div>
     </> : <>
       {mode === 'compare' && <label className="field">
         Слот для сравнения
