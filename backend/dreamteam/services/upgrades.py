@@ -40,6 +40,7 @@ class UpgradeService:
                     "cap": POWER_CAP,
                 },
                 "unavailableReason": unavailable_reason(power, balances["tokens"]),
+                "lastUpgrade": self.repo.latest(user_id, card_id),
             }
 
     def upgrade(self, user_id, card_id, operation_id, expected_power, expected_cost):

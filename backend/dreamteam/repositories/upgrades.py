@@ -21,6 +21,15 @@ class UpgradeRepository:
             (user_id, operation_id),
         ).fetchone()
 
+    def latest(self, user_id, card_id):
+        row = self.db.execute(
+            """SELECT result FROM card_upgrades
+               WHERE telegram_id = %s AND card_id = %s
+               ORDER BY power_before DESC LIMIT 1""",
+            (user_id, card_id),
+        ).fetchone()
+        return row["result"] if row else None
+
     def spend_tokens(self, user_id, cost):
         return self.db.execute(
             """UPDATE wallets SET tokens = tokens - %s

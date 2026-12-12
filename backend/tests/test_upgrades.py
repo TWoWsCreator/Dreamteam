@@ -62,6 +62,35 @@ def test_upgrade_checks_permissions_conditions_and_replays(player, client_factor
         ]
 
 
+def test_upgrade_quote_recovers_receipt_but_reads_live_balance(player, database, monkeypatch):
+    monkeypatch.setattr(packs, "SystemRandom", AlwaysRadar)
+    host, guest = player(100, "Host"), player(200, "Guest")
+    card, other, *_ = host.get("/api/team").json()["team"]
+    endpoint = upgrade_path(card)
+    with psycopg.connect(database) as db:
+        db.execute(
+            "INSERT INTO owned_cards (telegram_id, template_code, power) VALUES (%s, 'pack-radar', 50)",
+            (100,),
+        )
+
+    assert host.get(endpoint).json()["lastUpgrade"] is None
+    assert open_pack(host).json()["tokens"] == 20
+    request = command()
+    receipt = host.post(endpoint, json=request).json()
+    assert receipt["balances"]["tokens"] == 0
+    assert open_pack(host).json()["balances"]["tokens"] == 20
+
+    reconnected = player(100, "Host")
+    quote = reconnected.get(endpoint).json()
+    assert quote["lastUpgrade"] == receipt
+    assert quote["card"]["power"] == 60
+    assert quote["balances"]["tokens"] == 20
+    assert reconnected.post(endpoint, json=request).json() == receipt
+    assert reconnected.get(endpoint).json()["balances"]["tokens"] == 20
+    assert reconnected.get(upgrade_path(other)).json()["lastUpgrade"] is None
+    assert guest.get(endpoint).status_code == 404
+
+
 def test_concurrent_upgrades_compete_for_one_balance(player, monkeypatch):
     first, second = player(100, "Host"), player(100, "Host")
     card, other, *_ = first.get("/api/team").json()["team"]
