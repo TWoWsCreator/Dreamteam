@@ -49,6 +49,12 @@ test('T13 и T14: дубль, восстановление улучшения и
     expect(await replay.json()).toMatchObject({ card: { power: 60 }, balances: { coins: 100, tokens: 0 } })
     await button(page, 'Назад').click()
     await expect(page.locator('.player-card').filter({ hasText: card.name })).toContainText('Сила 60')
+    const progress = page.getByRole('region', { name: 'Сила пятёрки' })
+    await expect(progress).toContainText('260')
+    await expect(progress).toContainText('+10')
+    await button(page, 'Пятёрка').click()
+    await page.getByText('История улучшений', { exact: true }).click()
+    await expect(page.getByText('50 → 60 · 20 токенов')).toBeVisible()
 
     await button(page, 'Играть').click()
     await button(page, 'Начать BO3').click()
@@ -85,6 +91,8 @@ test('T13 и T14: дубль, восстановление улучшения и
       await expect(player.getByRole('heading', { name: 'Итог серии' })).toBeVisible()
       await expect(player.locator('.scoreboard dd')).toHaveText([String(series.score.host), String(series.score.guest)])
     }
+    await page.getByText('Разбор матча', { exact: true }).click()
+    await expect(page.getByText(/Карточки сдвинули оценку в среднем на \+2 п\. п/)).toBeVisible()
     const pack = await page.request.get('/api/packs').then((reply) => reply.json())
     expect(pack.balances).toEqual({ coins: 100, tokens: 0 })
   } finally {

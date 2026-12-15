@@ -55,7 +55,7 @@
 .team-dialog-content > button { justify-self: start; }
 .team-comparison {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .75rem;
 }
 .team-comparison .panel { min-width: 0; }
@@ -67,3 +67,14 @@
 }
 .team-card-details dt { color: var(--muted); }
 .team-card-details dd { margin: .15rem 0 0; font-weight: 700; }
+
+.team-comparison .panel { padding: clamp(.55rem, 3vw, 1.15rem); }
+.team-comparison .team-card-details { grid-template-columns: 1fr; }
+.team-comparison .team-candidate { border-color: var(--accent); }
+.team-card-details [data-difference] dd { color: var(--accent); }
+.team-power-change { font-weight: 750; }
+.team-power-change[data-change="1"] { color: var(--green); }
+.team-power-change[data-change="-1"] { color: #ff9f91; }
+.team-progress { margin: .85rem 0 0; }
+.team-progress dl { margin: 0; }
+.team-progress p, .team-progress ul { margin: .65rem 0 0; }

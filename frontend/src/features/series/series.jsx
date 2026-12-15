@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react'
+import { MatchAnalysis } from '../play/match-analysis'
 import { RoundLog } from '../play/round-log'
 import { approachName, presetName } from '../tactics/tactics'
 
@@ -98,6 +99,7 @@ export function SeriesResult({ maps, names, score, winner, onRestart, teamHref, 
     <p className="lead" role="status">Победитель: {names[winner]}</p>
     <section className="panel series-section">
       <SeriesScore names={names} score={score} />
+      <MatchAnalysis maps={maps} names={names} winner={winner} />
       <h2>Карты серии</h2>
       <SeriesMaps maps={maps} names={names} />
       <div className="actions">

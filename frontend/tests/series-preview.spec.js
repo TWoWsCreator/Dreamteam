@@ -62,7 +62,7 @@ test('при 2:0 третья карта остаётся без журнала'
   await expect(page.locator('.scoreboard dd')).toHaveText(['2', '0'])
   await expect(page.getByText('Не игралась')).toBeVisible()
   await expect(page.locator('.series-results > li > details')).toHaveCount(2)
-  await page.getByText('Nuke', { exact: true }).click()
+  await page.locator('.series-results').getByText('Nuke', { exact: true }).click()
   await page.getByText('Раунды', { exact: true }).filter({ visible: true }).click()
   await expect(page.locator('.round-log li').filter({ visible: true })).toHaveCount(21)
 })

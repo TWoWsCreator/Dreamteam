@@ -1,10 +1,36 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { CardDialog } from './card-dialog'
 import { roles, roleDescription } from './roles'
+import { signedPower, starterTeamPower, teamPower } from './power'
 import './team.css'
 
+const numberFormat = new Intl.NumberFormat('ru-RU')
+
+function TeamProgress({ squad, upgrades }) {
+  const total = teamPower(squad)
+  return <>
+    {total !== null && <section className="panel team-progress" aria-label="Сила пятёрки">
+      <dl className="team-card-details">
+        <div><dt>Общая сила</dt><dd>{total}</dd></div>
+        <div><dt>К стартовой пятёрке</dt><dd>{signedPower(total - starterTeamPower)}</dd></div>
+        <div><dt>Средняя сила</dt><dd>{numberFormat.format(total / squad.length)}</dd></div>
+      </dl>
+      <p className="muted">Каждый пункт разницы средней силы даёт до 1 п. п. к шансу выиграть раунд BO3.
+        Поправка за карты ограничена 5 п. п. и применяется в следующей серии.</p>
+    </section>}
+    <details className="panel team-progress">
+      <summary>История улучшений</summary>
+      {upgrades.length ? <ul>
+        {upgrades.map(({ operationId, name, powerBefore, powerAfter, cost }) => <li key={operationId}>
+          <strong>{name}</strong> · {powerBefore} → {powerAfter} · {cost} токенов
+        </li>)}
+      </ul> : <p className="muted">Улучшений пока нет.</p>}
+    </details>
+  </>
+}
+
 export function Team({ players, collection, squadVersion, replacePlayer, initialSection = 'lineup',
-  openUpgrade, showUpgradeHint }) {
+  openUpgrade, showUpgradeHint, upgradeHistory = [] }) {
   const [section, setSection] = useState(initialSection)
   const [role, setRole] = useState('')
   const [selectedId, setSelectedId] = useState(null)
@@ -48,6 +74,7 @@ export function Team({ players, collection, squadVersion, replacePlayer, initial
 
     {lineup ? <>
       <h1>{replacePlayer ? 'Текущая пятёрка' : 'Стартовая пятёрка'}</h1>
+      <TeamProgress squad={squad} upgrades={upgradeHistory} />
       <ul className="team-grid">
         {squad.map((card) => <li key={card.slot} className="player-card">
           <div className="team-card-heading">

@@ -39,10 +39,71 @@ export function mapName(value) {
   return maps.find(([id]) => id === value)?.[1] ?? value
 }
 
+function TacticPreview({ map, selection }) {
+  const [open, setOpen] = useState(false)
+  const [opponentPreset, setOpponentPreset] = useState('balanced')
+  const [opponentApproach, setOpponentApproach] = useState('standard')
+  const [estimate, setEstimate] = useState(null)
+  const query = new URLSearchParams({
+    map, preset: selection.preset, approach: selection.approach, opponentPreset, opponentApproach,
+  }).toString()
+
+  useEffect(() => {
+    if (!open) return undefined
+    const controller = new AbortController()
+    const { signal } = controller
+    api(`/tactics/preview?${query}`, { signal }).then(({ chance }) => {
+      if (!signal.aborted) setEstimate({ query, chance })
+    }).catch((failure) => {
+      if (!signal.aborted) setEstimate({ query, error: failure.message })
+    })
+    return () => controller.abort()
+  }, [open, query])
+
+  const current = estimate?.query === query ? estimate : null
+  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>Проверить сочетание тактик</summary>
+    <div className="form">
+      <div className="field">
+        <label htmlFor="opponent-preset">Пресет соперника</label>
+        <select id="opponent-preset" value={opponentPreset} onChange={(event) => setOpponentPreset(event.target.value)}>
+          {presets.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+        </select>
+      </div>
+      <div className="field">
+        <label htmlFor="opponent-approach">План соперника</label>
+        <select id="opponent-approach" value={opponentApproach} onChange={(event) => setOpponentApproach(event.target.value)}>
+          {approaches.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+        </select>
+      </div>
+      {open && <p role={current?.error ? 'alert' : 'status'}>
+        {current?.error || (current ? `Шанс выиграть раунд при равной силе: ${current.chance}%` : 'Рассчитываем шанс…')}
+      </p>}
+    </div>
+  </details>
+}
+
+function TacticTips({ map, side, selection, guide }) {
+  if (!guide) return <p className="muted">{mapTips[map]}</p>
+  const preferred = guide.presetPairs[selection.preset]
+  const opponent = guide.planCounters[selection.approach]
+  const counter = Object.keys(guide.planCounters).find((plan) => guide.planCounters[plan] === selection.approach)
+  return <section className="tactic-tips" aria-label="Подсказки по тактике">
+    <strong>{mapName(map)} · {side}</strong>
+    <ul>
+      <li>{mapTips[map]} План «{approachName(guide.mapFocus[map])}» получает +{guide.bonuses.map} п. п.</li>
+      <li>К пресету «{presetName(selection.preset)}» подходит «{approachName(preferred)}» (+{guide.bonuses.preset} п. п.). Сам пресет сильнее «{presetName(guide.presetCounters[selection.preset])}».</li>
+      {opponent && <li>Выбранный план даёт +{guide.bonuses.counter} п. п. против «{approachName(opponent)}». Его сдерживает «{approachName(counter)}».</li>}
+    </ul>
+    <p className="muted">Шанс выиграть раунд ограничен {guide.chanceRange[0]}–{guide.chanceRange[1]}%.</p>
+  </section>
+}
+
 export function Tactics() {
   const [map, setMap] = useState('mirage')
   const [side, setSide] = useState('T')
   const [saved, setSaved] = useState(null)
+  const [guide, setGuide] = useState(null)
   const [drafts, setDrafts] = useState({})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -52,6 +113,7 @@ export function Tactics() {
   useEffect(() => {
     const controller = new AbortController()
     setError('')
+    api('/tactics/guide', { signal: controller.signal }).then(setGuide).catch(() => {})
     api('/tactics', { signal: controller.signal }).then((values) => {
       setSaved(Object.fromEntries(values.map(({ map, side, preset, approach }) => [`${map}:${side}`, { preset, approach: approach ?? 'standard' }])))
     }).catch((failure) => {
@@ -121,12 +183,8 @@ export function Tactics() {
             {approaches.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <p className="muted">{mapTips[map]}</p>
-        <details>
-          <summary>Как планы влияют на раунд</summary>
-          <p>Контроль зоны сдерживает обход, обход раскрывает засаду, засада ловит игроков при попытке контроля.</p>
-          <p>Контроль сочетается с «Балансом», обход — с «Быстрым темпом», засада — с «Выжиданием». Шанс победы в раунде остаётся в пределах 40–60%.</p>
-        </details>
+        <TacticTips map={map} side={side} selection={selection} guide={guide} />
+        <TacticPreview map={map} selection={selection} />
         <div className="actions">
           <button className="primary" type="submit" disabled={saving}>{saving ? 'Сохраняем…' : 'Сохранить тактику'}</button>
           {notice && <span role="status">{notice}</span>}

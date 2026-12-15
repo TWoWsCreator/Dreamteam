@@ -14,6 +14,11 @@ export function RoundLog({ rounds, names }) {
           {approachName(round.hostApproach)} / {approachName(round.guestApproach)}
           {' · '}{names.host} {percent.format(round.hostChance)}% / {names.guest} {percent.format(100 - round.hostChance)}%
         </small>}
+        {Number.isFinite(round.hostTacticsChance) && <small>
+          Шанс {names.host} по тактикам: {percent.format(round.hostTacticsChance)}%
+          {' · '}поправка за карты: {round.hostChance > round.hostTacticsChance ? '+' : ''}
+          {percent.format(round.hostChance - round.hostTacticsChance)} п. п.
+        </small>}
       </li>)}
     </ol>
   </details>

@@ -6,6 +6,7 @@ class TeamService:
         self.unit = unit
         self.accounts = unit.players
         self.cards = unit.team
+        self.upgrades = unit.upgrades
 
     def read(self, user_id):
         with self.unit.transaction():
@@ -45,4 +46,5 @@ class TeamService:
             "team": self.cards.lineup(user_id),
             "collection": self.cards.collection(user_id),
             "squadVersion": self.cards.version(user_id),
+            "upgradeHistory": self.upgrades.history(user_id),
         }

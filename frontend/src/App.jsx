@@ -314,7 +314,7 @@ export function App({ initialScreen = 'home' }) {
           <Team key={collectionVisit} initialSection={collectionVisit ? 'collection' : 'lineup'}
             players={profile.team} collection={profile.collection} squadVersion={profile.squadVersion}
             replacePlayer={profile.squadVersion === undefined ? undefined : replacePlayer}
-            openUpgrade={showUpgrade} showUpgradeHint={upgradeHint} />
+            openUpgrade={showUpgrade} showUpgradeHint={upgradeHint} upgradeHistory={profile.upgradeHistory} />
         </div>
         {screen === 'upgrade' && upgrade && <ConnectedUpgrade key={upgrade.cardId} cardId={upgrade.cardId}
           onBack={() => navigate(upgrade.from ?? 'team')} onChanged={refreshAfterUpgrade} />}

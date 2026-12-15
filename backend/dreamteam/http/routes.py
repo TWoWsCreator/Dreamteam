@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, StrictBool
 from ..auth import ExpiredLaunch, InvalidCredentials
 from ..domain.errors import GameError
 from ..domain.rules import Approach, Map, Preset, Side
+from ..domain.simulation import map_chance, tactical_guide
 from ..services.game import Game
 from .dependencies import create_dependencies
 
@@ -132,6 +133,17 @@ def create_router(database_url, auth, bot_username, secure_cookie):
     @router.get("/tactics")
     def tactics(user_id: int = Depends(user), service: Game = Depends(game)):
         return service.tactics(user_id)
+
+    @router.get("/tactics/guide")
+    def tactics_guide():
+        return tactical_guide()
+
+    @router.get("/tactics/preview")
+    def tactics_preview(map: Map, preset: Preset, approach: Approach,
+                        opponentPreset: Preset, opponentApproach: Approach):
+        selected = {"preset": preset, "approach": approach}
+        opponent = {"preset": opponentPreset, "approach": opponentApproach}
+        return {"chance": round(map_chance(map, selected, opponent) * 100)}
 
     @router.put("/tactics")
     def save_tactic(body: Tactic, user_id: int = Depends(user), service: Game = Depends(game)):

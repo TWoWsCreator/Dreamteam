@@ -1,4 +1,5 @@
 import React from 'react'
+import { MatchAnalysis } from './match-analysis'
 import { RoundLog } from './round-log'
 
 export function MatchResult({ result, participants, leave }) {
@@ -13,6 +14,7 @@ export function MatchResult({ result, participants, leave }) {
         <div><dt>{names.guest}</dt><dd>{result.score.guest}</dd></div>
       </dl>
       <p>Mirage · {result.rounds.length} раундов</p>
+      <MatchAnalysis maps={[{ id: 'mirage', name: 'Mirage', result }]} names={names} winner={result.winner} />
       <RoundLog rounds={result.rounds} names={names} />
       <button className="primary" type="button" onClick={leave}>На главную</button>
     </div>

@@ -30,6 +30,21 @@ class UpgradeRepository:
         ).fetchone()
         return row["result"] if row else None
 
+    def history(self, user_id):
+        return self.db.execute(
+            """SELECT upgrade.operation_id::text AS "operationId",
+                      upgrade.result->'card'->>'name' AS name,
+                      upgrade.power_before AS "powerBefore",
+                      (upgrade.result->'card'->>'power')::integer AS "powerAfter",
+                      upgrade.cost
+               FROM card_upgrades upgrade
+               JOIN wallet_entries entry ON entry.telegram_id = upgrade.telegram_id
+                   AND entry.upgrade_operation_id = upgrade.operation_id
+               WHERE upgrade.telegram_id = %s
+               ORDER BY entry.id DESC""",
+            (user_id,),
+        ).fetchall()
+
     def spend_tokens(self, user_id, cost):
         return self.db.execute(
             """UPDATE wallets SET tokens = tokens - %s

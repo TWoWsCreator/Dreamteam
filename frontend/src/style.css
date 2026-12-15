@@ -156,3 +156,12 @@ input[type=radio] { accent-color: var(--accent); width: 1rem; height: 1rem; flex
 .round-log summary { cursor: pointer; padding-block: .5rem; }
 .round-log li { margin-bottom: .5rem; }
 span:has(+ #demo-peer) { display: none; }
+
+.tactic-tips, .match-analysis {
+  padding: .8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.tactic-tips ul, .match-analysis ul { padding-inline-start: 1.3rem; }
+.tactic-tips p:last-child, .match-analysis p:last-child { margin-bottom: 0; }
+.match-analysis { margin: .85rem 0; }

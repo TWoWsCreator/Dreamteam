@@ -51,21 +51,27 @@ export function Packs({ offer, balances, lastResult, onOpen, onCollection, onCho
       <div><dt>Токены</dt><dd>{number.format(balances.tokens)}</dd></div>
     </dl>}
     {error && <p role="alert" className="alert">{error}</p>}
-    {outcome ? <section className={animating ? 'panel packs-panel packs-reveal' : 'panel packs-panel'}
-      aria-labelledby="pack-result" onAnimationEnd={() => setAnimating(false)}>
+    {outcome ? <section className="panel packs-panel" aria-labelledby="pack-result">
       <h2 id="pack-result">Результат открытия</h2>
-      {outcome.kind === 'card' ? <>
-        <p className="packs-outcome">Новая карта</p>
-        <h3>{outcome.card.name}</h3>
-        <dl className="packs-balances">
-          <div><dt>Роль</dt><dd>{outcome.card.role}</dd></div>
-          <div><dt>Редкость</dt><dd>{outcome.card.rarity || 'Не указана'}</dd></div>
-          <div><dt>Сила</dt><dd>{outcome.card.power}</dd></div>
-        </dl>
-      </> : <>
-        <p className="packs-outcome">Дубль карточки</p>
-        <p>Начислено {number.format(outcome.tokens)} токенов.</p>
-      </>}
+      <div className="pack-reward" data-rare={outcome.card?.rarity === 'Редкая' || undefined}
+        data-revealing={animating || undefined} onAnimationEnd={(event) => {
+          if (event.animationName === 'pack-card-reveal') setAnimating(false)
+        }}>
+        <div className="pack-reward-content">
+          {outcome.kind === 'card' ? <>
+            <p className="packs-outcome">Новая карта</p>
+            <p className="pack-rarity">Редкость: {outcome.card.rarity || 'Не указана'}</p>
+            <h3>{outcome.card.name}</h3>
+            <dl className="packs-balances">
+              <div><dt>Роль</dt><dd>{outcome.card.role}</dd></div>
+              <div><dt>Сила</dt><dd>{outcome.card.power}</dd></div>
+            </dl>
+          </> : <>
+            <p className="packs-outcome">Дубль карточки</p>
+            <p>Начислено {number.format(outcome.tokens)} токенов.</p>
+          </>}
+        </div>
+      </div>
       <div className="actions">
         {outcome.kind === 'duplicate' && onChooseUpgrade
           ? <button className="primary" type="button" onClick={() => finishReveal(onChooseUpgrade)}>Выбрать карту для улучшения</button>

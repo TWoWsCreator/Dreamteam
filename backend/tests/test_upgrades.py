@@ -56,6 +56,11 @@ def test_upgrade_checks_permissions_conditions_and_replays(player, client_factor
     team = reunited.get("/api/team").json()
     assert team["squadVersion"] == version + 1
     assert team["team"][0]["power"] == team["collection"][0]["power"] == 60
+    assert team["upgradeHistory"] == [{
+        "operationId": request["operationId"], "name": card["name"],
+        "powerBefore": 50, "powerAfter": 60, "cost": 20,
+    }]
+    assert guest.get("/api/team").json()["upgradeHistory"] == []
     with psycopg.connect(database) as db:
         assert db.execute("SELECT coins_delta, tokens_delta FROM wallet_entries WHERE kind = 'upgrade'").fetchall() == [
             (0, -20),
@@ -150,3 +155,4 @@ def test_bo3_uses_the_captured_strength_and_keeps_old_rules(player, database, mo
     rounds = confirm(guest, next_series, 1).json()["maps"][0]["result"]["rounds"]
     assert {round_state["hostSide"] for round_state in rounds} == {"T", "CT"}
     assert {round_state["hostChance"] for round_state in rounds} == {52}
+    assert {round_state["hostTacticsChance"] for round_state in rounds} == {50}
