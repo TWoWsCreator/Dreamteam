@@ -3,8 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import psycopg
 
 from dreamteam.services import packs
-from test_packs import AlwaysRadar, open_pack
-from test_upgrades import command, upgrade_path
+from scenario_helpers import AlwaysRadar, command, open_pack, upgrade_path
 
 
 def test_pack_duplicate_and_upgrade_share_one_wallet(player, database, monkeypatch):

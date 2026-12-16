@@ -6,6 +6,10 @@ import './team.css'
 
 const numberFormat = new Intl.NumberFormat('ru-RU')
 
+function filterByRole(cards, role) {
+  return role ? cards.filter((card) => card.role === role) : cards
+}
+
 function TeamProgress({ squad, upgrades }) {
   const total = teamPower(squad)
   return <>
@@ -42,7 +46,7 @@ export function Team({ players, collection, squadVersion, replacePlayer, initial
   const cards = collection ?? squad
   const bySlot = new Map(squad.map((card) => [card.cardId, card.slot]))
   const selected = cards.find((card) => card.cardId === selectedId)
-  const shown = role ? cards.filter((card) => card.role === role) : cards
+  const shown = filterByRole(cards, role)
   const lineup = section === 'lineup'
 
   useEffect(() => {

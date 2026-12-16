@@ -28,7 +28,7 @@ export function ConnectedUpgrade({ cardId, onBack, onChanged }) {
     return () => controller.abort()
   }, [path, attempt])
 
-  async function submit(_, command) {
+  async function submit(command) {
     try {
       const result = await api(path, { method: 'POST', body: command })
       reload()

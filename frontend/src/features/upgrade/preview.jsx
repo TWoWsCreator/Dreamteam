@@ -16,7 +16,7 @@ export function UpgradePreview() {
     ? 'У этой карточки максимальная сила.'
     : balances.tokens < cost ? 'Недостаточно токенов.' : null
 
-  async function upgrade(_, command) {
+  async function upgrade(command) {
     if (unavailableReason || command.expectedPower !== card.power || command.expectedCost !== cost) {
       throw Object.assign(new Error(unavailableReason || 'Сила карточки изменилась.'), { status: 409 })
     }

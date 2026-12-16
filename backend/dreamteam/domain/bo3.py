@@ -3,7 +3,8 @@ from typing import get_args
 from .rules import Map
 
 MAP_POOL = get_args(Map)
-RULES_VERSION = "bo3-v3"
+CARD_STRENGTH_RULES_VERSION = "bo3-v3"
+RULES_VERSION = CARD_STRENGTH_RULES_VERSION
 VETO_ORDER = (
     ("host", "ban"),
     ("guest", "ban"),

@@ -3,15 +3,16 @@ import './upgrade.css'
 
 export function Upgrade({ quote, onUpgrade, refreshing = false }) {
   const [command, setCommand] = useState(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [request, setRequest] = useState({ status: 'idle' })
+  const pending = request.status === 'sending'
+  const error = request.message
   const [notice, setNotice] = useState('')
   const submitting = useRef(false)
   const { card, terms, balances, unavailableReason, lastUpgrade } = quote
   const result = notice || (lastUpgrade && `Сила повышена до ${lastUpgrade.card.power}.`)
 
   function prepare() {
-    setError('')
+    setRequest({ status: 'idle' })
     setNotice('')
     setCommand({
       operationId: crypto.randomUUID(),
@@ -23,18 +24,17 @@ export function Upgrade({ quote, onUpgrade, refreshing = false }) {
   async function confirm() {
     if (!command || submitting.current) return
     submitting.current = true
-    setPending(true)
-    setError('')
+    setRequest({ status: 'sending' })
     try {
-      const result = await onUpgrade(card.cardId, command)
+      const result = await onUpgrade(command)
       setNotice(`Сила повышена до ${result.card.power}.`)
       setCommand(null)
+      setRequest({ status: 'idle' })
     } catch (failure) {
-      setError(failure.message || 'Не удалось получить результат. Повтори запрос.')
+      setRequest({ status: 'failed', message: failure.message || 'Не удалось получить результат. Повтори запрос.' })
       if (failure.status >= 400 && failure.status < 500) setCommand(null)
     } finally {
       submitting.current = false
-      setPending(false)
     }
   }
 

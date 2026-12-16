@@ -6,17 +6,7 @@ import pytest
 
 from dreamteam.repositories.packs import PackRepository
 from dreamteam.services import packs
-
-
-class AlwaysRadar:
-    def choices(self, population, weights, k):
-        return [next(card for card in population if card["code"] == "pack-radar")]
-
-
-def open_pack(client, operation_id=None, price=100):
-    return client.post("/api/packs/open", json={
-        "offerId": "players", "operationId": str(operation_id or uuid4()), "expectedPrice": price,
-    })
+from scenario_helpers import AlwaysRadar, open_pack
 
 
 def test_pack_terms_and_one_time_initial_credit(player, client_factory, database):

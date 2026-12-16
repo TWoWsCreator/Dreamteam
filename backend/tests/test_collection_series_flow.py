@@ -2,8 +2,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from dreamteam.services import bo3, packs
-from test_bo3 import complete_veto, confirm, create_bo3
-from test_packs import AlwaysRadar, open_pack
+from scenario_helpers import AlwaysRadar, complete_veto, confirm, create_bo3, open_pack
 
 
 def test_pack_card_and_duplicate_survive_bo3_without_match_rewards(player, monkeypatch):
@@ -37,7 +36,8 @@ def test_pack_card_and_duplicate_survive_bo3_without_match_rewards(player, monke
         assert confirm(guest, series, number).status_code == 200
 
     result = host.get(series).json()["result"]
-    assert result == guest.get(series).json()["result"] == {"winner": "host", "score": {"host": 2, "guest": 0}}
+    assert result == {"winner": "host", "score": {"host": 2, "guest": 0}}
+    assert guest.get(series).json()["result"] == result
     assert open_pack(host, duplicate_id).json() == duplicate.json()
     assert host.get("/api/team").json() == selected_team
     assert host.get("/api/packs").json()["balances"] == duplicate.json()["balances"]

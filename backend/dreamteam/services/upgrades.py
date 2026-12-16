@@ -19,7 +19,7 @@ class UpgradeService:
         self.repo = unit.upgrades
 
     def owned_card(self, user_id, card_id):
-        card = self.repo.card(user_id, card_id)
+        card = self.unit.team.card(user_id, card_id)
         if card is None:
             raise GameError("not_found", "Карточка не найдена в коллекции")
         return card
@@ -40,6 +40,7 @@ class UpgradeService:
                     "cap": POWER_CAP,
                 },
                 "unavailableReason": unavailable_reason(power, balances["tokens"]),
+                # lastUpgrade keeps the balance at receipt time. balances is the current wallet.
                 "lastUpgrade": self.repo.latest(user_id, card_id),
             }
 

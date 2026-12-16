@@ -47,6 +47,15 @@ class TeamRepository:
             (user_id,),
         ).fetchall()
 
+    def card(self, user_id, card_id):
+        return self.db.execute(
+            """SELECT card.id::text AS "cardId", template.role, template.name,
+                      template.description, template.rarity, card.power
+               FROM owned_cards card JOIN card_templates template ON template.code = card.template_code
+               WHERE card.telegram_id = %s AND card.id = %s""",
+            (user_id, card_id),
+        ).fetchone()
+
     def version(self, user_id):
         return self.db.execute(
             "SELECT squad_version FROM accounts WHERE telegram_id = %s", (user_id,),

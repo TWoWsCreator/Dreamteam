@@ -1,22 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
-from uuid import uuid4
 
 import psycopg
 import pytest
 
 from dreamteam.repositories.upgrades import UpgradeRepository
 from dreamteam.services import bo3, packs
-from test_bo3 import complete_veto, confirm, create_bo3
-from test_packs import AlwaysRadar, open_pack
-
-
-def upgrade_path(card):
-    return f"/api/team/cards/{card['cardId']}/upgrade"
-
-
-def command(power=50):
-    return {"operationId": str(uuid4()), "expectedPower": power, "expectedCost": 20}
+from scenario_helpers import AlwaysRadar, command, complete_veto, confirm, create_bo3, open_pack, upgrade_path
 
 
 def get_duplicate(client, monkeypatch):
@@ -152,7 +142,30 @@ def test_bo3_uses_the_captured_strength_and_keeps_old_rules(player, database, mo
     _, next_series = create_bo3(host, guest)
     complete_veto(host, guest, next_series)
     assert confirm(host, next_series, 1).status_code == 200
+    monkeypatch.setattr(bo3, "RULES_VERSION", "bo3-v4")
     rounds = confirm(guest, next_series, 1).json()["maps"][0]["result"]["rounds"]
     assert {round_state["hostSide"] for round_state in rounds} == {"T", "CT"}
     assert {round_state["hostChance"] for round_state in rounds} == {52}
     assert {round_state["hostTacticsChance"] for round_state in rounds} == {50}
+
+
+def test_latest_receipt_returns_the_second_improvement(player, database, monkeypatch):
+    monkeypatch.setattr(packs, "SystemRandom", AlwaysRadar)
+    host = player(100, "Host")
+    card = host.get("/api/team").json()["team"][0]
+    endpoint = upgrade_path(card)
+    with psycopg.connect(database) as db:
+        db.execute("UPDATE owned_cards SET power = 40 WHERE id = %s", (card["cardId"],))
+        db.execute(
+            "INSERT INTO owned_cards (telegram_id, template_code, power) VALUES (100, 'pack-radar', 50)"
+        )
+    for before in (40, 50):
+        assert open_pack(host).json()["tokens"] == 20
+        response = host.post(endpoint, json=command(power=before))
+        assert response.status_code == 200, response.text
+        assert response.json()["card"]["power"] == before + 10
+    quote = host.get(endpoint).json()
+    assert quote["lastUpgrade"] == response.json()
+    assert quote["card"]["power"] == 60
+    assert quote["terms"]["powerBefore"] == quote["terms"]["powerAfter"] == 60
+    assert quote["balances"]["tokens"] == 0

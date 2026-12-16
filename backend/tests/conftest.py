@@ -18,10 +18,10 @@ from dreamteam.migrate import migrate
 TEST_TOKEN = "test-fixture"
 
 
-def signed_data(user_id, name, *, offset=0):
+def signed_data(user_id, name, *, offset=0, now=None):
     fields = {
         "user": json.dumps({"id": user_id, "first_name": name}),
-        "auth_date": str(int(time.time()) + offset),
+        "auth_date": str(int(time.time() if now is None else now) + offset),
         "query_id": "fixture",
     }
     secret = hmac.new(b"WebAppData", TEST_TOKEN.encode(), hashlib.sha256).digest()
@@ -31,7 +31,7 @@ def signed_data(user_id, name, *, offset=0):
 
 
 @pytest.fixture
-def database():
+def empty_database():
     url = os.getenv("DREAMTEAM_TEST_DATABASE_URL")
     if not url:
         pytest.skip("Set DREAMTEAM_TEST_DATABASE_URL to run PostgreSQL integration tests")
@@ -41,12 +41,17 @@ def database():
         db.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
         try:
             connection = make_conninfo(url, options=f"-c search_path={schema_name}")
-            with psycopg.connect(connection) as isolated:
-                migrate(isolated)
-                migrate(isolated)
             yield connection
         finally:
             db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(schema))
+
+
+@pytest.fixture
+def database(empty_database):
+    with psycopg.connect(empty_database) as isolated:
+        migrate(isolated)
+        migrate(isolated)
+    return empty_database
 
 
 @pytest.fixture

@@ -3,7 +3,7 @@ from random import Random
 from statistics import mean
 
 from ..domain.bo3 import (
-    MAP_POOL, OTHER_SIDE, RULES_VERSION, available_maps, current_map,
+    CARD_STRENGTH_RULES_VERSION, MAP_POOL, OTHER_SIDE, RULES_VERSION, available_maps, current_map,
     selected_maps, series_score, veto_turn,
 )
 from ..domain.errors import GameError
@@ -12,7 +12,8 @@ from ..domain.simulation import simulate_map
 
 
 class Bo3Service:
-    def __init__(self, unit):
+    def __init__(self, unit, sample=None):
+        self.sample = sample if sample is not None else Random().random
         self.unit = unit
         self.repo = unit.bo3
         self.players = unit.players
@@ -125,9 +126,9 @@ class Bo3Service:
         snapshot = series["snapshot"]
         args = (
             map_name, active["hostSide"],
-            snapshot["host"]["tactics"][map_name], snapshot["guest"]["tactics"][map_name], Random().random,
+            snapshot["host"]["tactics"][map_name], snapshot["guest"]["tactics"][map_name], self.sample,
         )
-        if series["rules_version"] == RULES_VERSION:
+        if series["rules_version"] == CARD_STRENGTH_RULES_VERSION:
             host_power = mean(card["power"] for card in snapshot["host"]["team"])
             guest_power = mean(card["power"] for card in snapshot["guest"]["team"])
             strength_bonus = min(5, max(-5, round(host_power - guest_power, 1)))

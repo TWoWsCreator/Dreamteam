@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import parse_qs, urlparse
 
 import psycopg
 import pytest
@@ -9,38 +8,7 @@ from conftest import TEST_TOKEN, signed_data
 from dreamteam.api import create_app
 from dreamteam.domain.simulation import simulate_map
 from dreamteam.services import bo3
-
-
-VETO = ("mirage", "ancient", "nuke", "anubis", "train", "dust2")
-
-
-def create_bo3(host, guest):
-    created = host.post("/api/lobbies", json={"format": "bo3"})
-    assert created.status_code == 200
-    lobby = created.json()
-    endpoint = f"/api/lobbies/{lobby['id']}"
-    code = parse_qs(urlparse(lobby["inviteUrl"]).query)["startapp"][0]
-    assert guest.post("/api/lobbies/join", json={"code": code}).status_code == 200
-    assert host.put(f"{endpoint}/ready", json={"ready": True}).json()["series"] is None
-    reply = guest.put(f"{endpoint}/ready", json={"ready": True})
-    assert reply.status_code == 200, reply.text
-    series = reply.json()["series"]
-    assert series["phase"] == "awaiting_veto"
-    return endpoint, f"/api/series/{series['id']}"
-
-
-def move(client, endpoint, number, map_name):
-    return client.post(f"{endpoint}/veto", json={"turn": number, "map": map_name})
-
-
-def confirm(client, endpoint, number):
-    return client.put(f"{endpoint}/ready", json={"number": number})
-
-
-def complete_veto(host, guest, endpoint):
-    for number, map_name in enumerate(VETO, 1):
-        response = move(host if number % 2 else guest, endpoint, number, map_name)
-        assert response.status_code == 200, response.text
+from scenario_helpers import complete_veto, confirm, create_bo3, move
 
 
 def test_veto_access_validation_and_retries(player, database):
@@ -77,7 +45,9 @@ def test_veto_access_validation_and_retries(player, database):
     assert state["veto"]["turn"] is None
     assert [entry["map"] for entry in state["maps"]] == ["nuke", "anubis", "inferno"]
     assert [entry["hostSide"] for entry in state["maps"]] == ["T", "CT", "T"]
-    assert host.get(lobby).json()["preparation"] == state["preparation"]
+    lobby_snapshot = host.get(lobby).json()
+    assert lobby_snapshot["preparation"] == state["preparation"]
+    assert lobby_snapshot["series"] == state
     assert guest.delete(lobby).json()["series"]["phase"] == "cancelled"
     assert confirm(host, series, 1).status_code == 409
     assert guest.get("/api/me").json()["activeLobby"] is None

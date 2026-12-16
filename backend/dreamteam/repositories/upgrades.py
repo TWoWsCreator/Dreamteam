@@ -5,15 +5,6 @@ class UpgradeRepository:
     def __init__(self, connection):
         self.db = connection
 
-    def card(self, user_id, card_id):
-        return self.db.execute(
-            """SELECT card.id::text AS "cardId", template.role, template.name,
-                      template.description, template.rarity, card.power
-               FROM owned_cards card JOIN card_templates template ON template.code = card.template_code
-               WHERE card.telegram_id = %s AND card.id = %s""",
-            (user_id, card_id),
-        ).fetchone()
-
     def operation(self, user_id, operation_id):
         return self.db.execute(
             """SELECT card_id, power_before, cost, result FROM card_upgrades

@@ -18,7 +18,9 @@ test('T11–T12: открыть пак, восстановить ответ и �
   await button('Отмена').click()
   expect(await catalogue()).toEqual(before)
 
+  let firstOperationId
   await page.route('**/api/packs/open', async (route) => {
+    firstOperationId = route.request().postDataJSON().operationId
     const response = await route.fetch()
     expect(response.ok()).toBeTruthy()
     await route.abort()
@@ -29,7 +31,10 @@ test('T11–T12: открыть пак, восстановить ответ и �
   const afterLoss = await catalogue()
   expect(afterLoss.balances.coins).toBe(100)
   await page.addStyleTag({ content: '.pack-reward[data-revealing] .pack-reward-content { animation-duration: 10s }' })
+  const retry = page.waitForRequest((request) =>
+    request.method() === 'POST' && request.url().endsWith('/api/packs/open'))
   await button('Повторить запрос').click()
+  expect((await retry).postDataJSON().operationId).toBe(firstOperationId)
   await expect(page.getByRole('heading', { name: 'Результат открытия' })).toBeVisible()
   await button('Пропустить анимацию').click()
   await expect(button('Пропустить анимацию')).toHaveCount(0)

@@ -12,13 +12,13 @@ const baseURL = process.env.DREAMTEAM_LOAD_URL ?? 'http://127.0.0.1:8000'
 const clients = []
 const durations = new Map()
 const userStart = randomInt(1_000_000, 900_000_000)
-let errors = 0
+const failures = new Map()
 
 async function json(client, path, method = 'GET', data) {
   const started = performance.now()
   const response = await client.fetch('/api' + path, { method, data, timeout: 5000 })
   try {
-    if (!response.ok()) throw new Error(`${method} ${path}: HTTP ${response.status()}`)
+    if (!response.ok()) throw Object.assign(new Error(`${method} ${path}: HTTP ${response.status()}`), { status: response.status() })
     return { data: await response.json(), ms: performance.now() - started }
   } finally {
     await response.dispose()
@@ -75,8 +75,11 @@ async function poll({ client, paths }, deadline) {
         const { ms } = await json(client, path)
         if (!durations.has(label)) durations.set(label, [])
         durations.get(label).push(ms)
-      } catch {
-        errors++
+      } catch (error) {
+        const category = error.status ? `HTTP ${error.status}`
+          : error.name === 'TimeoutError' || /timeout/i.test(error.message) ? 'timeout' : 'transport'
+        const key = `${label}: ${category}`
+        failures.set(key, (failures.get(key) ?? 0) + 1)
       }
     }
     await delay(1500)
@@ -95,7 +98,8 @@ try {
     samples.sort((first, second) => first - second)
     return [label, { count: samples.length, p95Ms: Math.round(samples[Math.ceil(samples.length * .95) - 1]) }]
   }))
-  console.log(JSON.stringify({ users: sessions.length, seconds, errors, endpoints }, null, 2))
+  const errors = [...failures.values()].reduce((total, count) => total + count, 0)
+  console.log(JSON.stringify({ users: sessions.length, seconds, errors, failures: Object.fromEntries(failures), endpoints }, null, 2))
   if (errors) process.exitCode = 1
 } finally {
   await Promise.all(clients.map((client) => client.dispose()))

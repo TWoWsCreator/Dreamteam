@@ -27,8 +27,7 @@ class TeamService:
                 raise GameError("not_found", "Слот не найден")
 
             card_key = str(card_id)
-            collection = self.cards.collection(user_id)
-            candidate = next((card for card in collection if card["cardId"] == card_key), None)
+            candidate = self.cards.card(user_id, card_id)
             if candidate is None:
                 raise GameError("not_found", "Карточка не найдена в коллекции")
             if candidate["role"] != slot_role["role"]:

@@ -6,6 +6,11 @@ from dataclasses import dataclass
 from urllib.parse import parse_qsl
 
 
+LAUNCH_MAX_AGE_SECONDS = 900
+LAUNCH_FUTURE_TOLERANCE_SECONDS = 30
+SESSION_TTL_SECONDS = 86400
+
+
 class InvalidCredentials(ValueError):
     pass
 
@@ -23,7 +28,8 @@ class ExpiredLaunch(InvalidCredentials):
 
 
 class TelegramAuth:
-    def __init__(self, bot_token: str):
+    def __init__(self, bot_token: str, clock=time.time):
+        self.clock = clock
         self.init_key = hmac.digest(b"WebAppData", bot_token.encode(), "sha256")
         self.session_key = hmac.digest(bot_token.encode(), b"dreamteam-session", "sha256")
         self.invite_key = hmac.digest(bot_token.encode(), b"dreamteam-invite", "sha256")
@@ -39,8 +45,8 @@ class TelegramAuth:
             expected = hmac.new(self.init_key, check_string.encode(), hashlib.sha256).hexdigest()
             if not hmac.compare_digest(supplied, expected):
                 raise ValueError
-            age = int(time.time()) - int(fields["auth_date"])
-            if age < -30:
+            age = int(self.clock()) - int(fields["auth_date"])
+            if age < -LAUNCH_FUTURE_TOLERANCE_SECONDS:
                 raise ValueError
 
             user = json.loads(fields["user"])
@@ -52,12 +58,12 @@ class TelegramAuth:
         except (TypeError, ValueError, KeyError) as exc:
             raise InvalidCredentials from exc
 
-        if age > 900:
+        if age > LAUNCH_MAX_AGE_SECONDS:
             raise ExpiredLaunch(player)
         return player
 
     def issue_session(self, user_id: int) -> str:
-        body = f"{user_id}.{int(time.time()) + 86400}"
+        body = f"{user_id}.{int(self.clock()) + SESSION_TTL_SECONDS}"
         signature = hmac.digest(self.session_key, body.encode(), "sha256").hex()
         return f"{body}.{signature}"
 
@@ -65,7 +71,7 @@ class TelegramAuth:
         try:
             user, expiry, signature = token.split(".")
             expected = hmac.digest(self.session_key, f"{user}.{expiry}".encode(), "sha256").hex()
-            if not hmac.compare_digest(signature, expected) or int(expiry) <= time.time():
+            if not hmac.compare_digest(signature, expected) or int(expiry) <= self.clock():
                 raise ValueError
             return int(user)
         except (TypeError, ValueError) as exc:

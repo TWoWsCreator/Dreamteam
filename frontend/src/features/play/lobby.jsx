@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { api } from '../../shared/api'
 import { browserInviteBase, getInviteUrl } from '../../shared/telegram'
 import { approachName, presetName } from '../tactics/tactics'
 import { MatchResult } from './result'
+import { useLobbyPoll } from './use-lobby-poll'
 import { LiveSeries } from '../series/live-series'
 
 const lobbyStatus = {
@@ -19,8 +20,22 @@ function seriesActionConfirmed(lobby, seriesId, action, body) {
     return series.veto.history.some((move) =>
       move.number === body.turn && move.map === body.map && move.seat === series.seat)
   }
-  const map = series.maps.find((entry) => entry.number === body.number)
-  return series.seat === 'host' ? map?.hostReady === true : map?.guestReady === true
+  if (action === 'ready') {
+    const map = series.maps.find((entry) => entry.number === body.number)
+    return series.seat === 'host' ? map?.hostReady === true : map?.guestReady === true
+  }
+  return false
+}
+
+function applySeriesResponse(lobby, series) {
+  if (lobby?.series?.id !== series.id) return lobby
+  return {
+    ...lobby,
+    status: series.phase === 'finished' ? 'finished' : lobby.status,
+    series,
+    preparation: series.preparation,
+    canCancel: lobby.canCancel && !series.maps.some((map) => map.result),
+  }
 }
 
 export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTeam }) {
@@ -30,44 +45,13 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
   const [copyNote, setCopyNote] = useState('')
   const [confirmClose, setConfirmClose] = useState(false)
   const inviteField = useRef(null)
-  const poll = useRef(null)
   const updating = useRef(false)
 
   const closed = ['cancelled', 'expired', 'finished'].includes(lobby?.status)
   const inviteUrl = getInviteUrl(lobby?.inviteUrl)
   const error = commandError?.message
 
-  useEffect(() => {
-    if (!lobbyId || pending || closed) return undefined
-    const controller = new AbortController()
-    poll.current = controller
-    let timeout
-
-    async function refresh() {
-      try {
-        const next = await api(`/lobbies/${lobbyId}`, { signal: controller.signal })
-        if (controller.signal.aborted) return
-        setLobby(next)
-        setConnection('')
-        setCommandError((current) => current?.confirmedBy?.(next) ? null : current)
-      } catch (failure) {
-        if (controller.signal.aborted) return
-        setConnection(failure.message)
-        if (failure.status === 401 || failure.status === 404) {
-          setLobby(null)
-          return
-        }
-      }
-
-      if (!controller.signal.aborted) timeout = window.setTimeout(refresh, 2500)
-    }
-
-    refresh()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timeout)
-    }
-  }, [lobbyId, pending, closed, setLobby])
+  const poll = useLobbyPoll({ lobbyId, pending, closed, setLobby, setConnection, setCommandError })
 
   function applyLobby(next) {
     setLobby(next)
@@ -100,16 +84,7 @@ export function Lobby({ lobbyId, lobby, setLobby, enter, leave, newGame, openTea
     return update(`/series/${seriesId}/${action}`, method, body, {
       confirmedBy: (next) => seriesActionConfirmed(next, seriesId, action, body),
       apply(next) {
-        setLobby((previous) => {
-          if (previous?.series?.id !== next.id) return previous
-          return {
-            ...previous,
-            status: next.phase === 'finished' ? 'finished' : previous.status,
-            series: next,
-            preparation: next.preparation,
-            canCancel: previous.canCancel && !next.maps.some((map) => map.result),
-          }
-        })
+        setLobby((previous) => applySeriesResponse(previous, next))
       },
     })
   }

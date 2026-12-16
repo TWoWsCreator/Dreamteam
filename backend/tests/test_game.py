@@ -6,7 +6,7 @@ import psycopg
 import pytest
 
 from conftest import TEST_TOKEN, signed_data
-from dreamteam.auth import InvalidCredentials, TelegramAuth
+from dreamteam.auth import ExpiredLaunch, InvalidCredentials, TelegramAuth
 
 
 def new_lobby(client):
@@ -236,3 +236,18 @@ def test_joined_players_can_start_after_invitation_expires(player, database):
     assert max(result["score"].values()) == 13
     assert sum(result["score"].values()) == len(result["rounds"])
     assert host.get(endpoint).json()["series"] == reply["series"]
+
+
+@pytest.mark.parametrize(("offset", "expected"), [
+    (30, None), (31, InvalidCredentials), (-900, None), (-901, ExpiredLaunch),
+])
+def test_launch_age_boundaries_use_the_supplied_clock(offset, expected):
+    now = 1_800_000_000
+    auth = TelegramAuth(TEST_TOKEN, clock=lambda: now)
+    payload = signed_data(1, "Host", offset=offset, now=now)
+    if expected is None:
+        assert auth.verify_init_data(payload).id == 1
+    else:
+        with pytest.raises(expected) as caught:
+            auth.verify_init_data(payload)
+        assert type(caught.value) is expected
